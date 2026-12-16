@@ -210,13 +210,14 @@ class JarvisWelcomeCard extends HTMLElement {
       .hi{font-size:28px;font-weight:800;line-height:1.15}
       .weather{color:var(--secondary-text-color,#9aa3b2);margin:8px 0 18px}
       .scene-label{font-size:15px;font-weight:700;margin-bottom:10px}
-      .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
       .scene{border:0;cursor:pointer;background:transparent;color:var(--primary-text-color);
-        padding:0;text-align:center;font:inherit;font-size:12px;font-weight:600;min-width:0}
-      .scene .ic{width:56px;height:56px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
+        padding:0;text-align:center;font:inherit;font-size:12px;font-weight:600;min-width:0;
+        align-self:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+      .scene .ic{width:56px;height:56px;flex:0 0 56px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
         background:var(--fg);color:#fff}
       .scene .ic ha-icon{--mdc-icon-size:28px}
-      .scene .nm{display:block;line-height:1.25;white-space:normal;overflow-wrap:break-word}
+      .scene .nm{display:block;min-height:2.5em;line-height:1.25;white-space:normal;overflow-wrap:break-word}
     </style>
     <ha-card><div class="wrap">
       <div class="top">
