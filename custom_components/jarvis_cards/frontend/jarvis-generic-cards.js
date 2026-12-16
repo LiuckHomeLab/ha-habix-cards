@@ -33,10 +33,32 @@ class JarvisCameraCard extends HTMLElement{
  getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
  _chipBattery(){
   const id=this._config.battery_entity;if(!id)return"";
-  const s=this._hass?.states[id];const v=parseFloat(s?.state);
-  const cls=isNaN(v)?"":v<20?"bad":v<40?"warn":"";
-  const label=isNaN(v)?"—":`${Math.round(v)}%${v<20?" sostituire":""}`;
-  return`<span class="chip ${cls}"><ha-icon icon="mdi:battery${isNaN(v)?"":v<20?"-alert":""}"></ha-icon><b>${jgEsc(label)}</b></span>`;
+  const s=this._hass?.states[id];
+  // Tensione: esplicita, o sorella Blink (binary_sensor.x_battery -> sensor.x_battery_voltage)
+  let voltId=this._config.battery_voltage_entity;
+  if(!voltId&&id.startsWith("binary_sensor.")&&id.endsWith("_battery")){
+   const cand="sensor."+id.slice("binary_sensor.".length)+"_voltage";
+   if(this._hass?.states[cand])voltId=cand;
+  }
+  const voltState=voltId?this._hass?.states[voltId]:undefined;
+  let volts=parseFloat(voltState?.state);
+  if(isNaN(volts)&&s?.attributes?.unit_of_measurement==="V")volts=parseFloat(s.state);
+  const voltTxt=isNaN(volts)?"":` · ${volts.toFixed(2).replace(".",",")} V`;
+  // Percentuale reale (sensore % o attributo battery_level)
+  let pct=parseFloat(s?.attributes?.battery_level);
+  if(isNaN(pct)&&s?.attributes?.unit_of_measurement==="%")pct=parseFloat(s.state);
+  if(!isNaN(pct)){
+   const cls=pct<20?"bad":pct<40?"warn":"";
+   const label=`${Math.round(pct)}%${pct<20?" sostituire":""}`;
+   return`<span class="chip ${cls}"><ha-icon icon="mdi:battery${pct<20?"-alert":""}"></ha-icon><b>${jgEsc(label)}</b></span>`;
+  }
+  // Binario Blink: on = scarica, off = ok, unknown = non riportata (es. Mini a filo)
+  const low=s?.state==="on"||s?.attributes?.battery_state==="low";
+  const ok=s?.state==="off"||s?.attributes?.battery_state==="ok";
+  if(low)return`<span class="chip bad"><ha-icon icon="mdi:battery-alert"></ha-icon><b>${jgEsc("Batteria scarica"+voltTxt)}</b></span>`;
+  if(ok)return`<span class="chip"><ha-icon icon="mdi:battery"></ha-icon><b>${jgEsc("Batteria OK"+voltTxt)}</b></span>`;
+  if(!isNaN(volts))return`<span class="chip"><ha-icon icon="mdi:battery"></ha-icon><b>${jgEsc("Batteria"+voltTxt)}</b></span>`;
+  return`<span class="chip"><ha-icon icon="mdi:battery-unknown"></ha-icon><b>Batteria —</b></span>`;
  }
  _chipMotion(){
   const id=this._config.motion_entity;if(!id)return"";
