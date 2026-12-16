@@ -465,10 +465,10 @@ class JarvisTitleCard extends HTMLElement {
   }
 }
 
-customElements.define("jarvis-welcome-card", JarvisWelcomeCard);
-customElements.define("jarvis-room-card", JarvisRoomCard);
-customElements.define("jarvis-person-card", JarvisPersonCard);
-customElements.define("jarvis-title-card", JarvisTitleCard);
+if (!customElements.get("jarvis-welcome-card")) customElements.define("jarvis-welcome-card", JarvisWelcomeCard);
+if (!customElements.get("jarvis-room-card")) customElements.define("jarvis-room-card", JarvisRoomCard);
+if (!customElements.get("jarvis-person-card")) customElements.define("jarvis-person-card", JarvisPersonCard);
+if (!customElements.get("jarvis-title-card")) customElements.define("jarvis-title-card", JarvisTitleCard);
 window.customCards = window.customCards || [];
 window.customCards.push(
   {type:"jarvis-welcome-card", name:"Jarvis Welcome", description:"Saluto, meteo e pulsanti di stato"},
