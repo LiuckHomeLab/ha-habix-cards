@@ -39,8 +39,10 @@ function jcAction(el, hass, action, entityId){
   }
 }
 const JC_BASE = `
+  :host{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
   ha-card{background:var(--ha-card-background,var(--card-background-color,#1c1f27));border-radius:24px;
-    box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#e8eaf0);height:100%}
+    box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#e8eaf0);height:100%;
+    width:100%;min-width:0;max-width:100%;box-sizing:border-box}
   .muted{color:var(--secondary-text-color,#9aa3b2)}
 `;
 
@@ -357,7 +359,7 @@ class JarvisRoomCard extends HTMLElement {
     const c = this._config;
     const [rgb, fg] = jcColor(c.color);
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
-      ha-card{margin:5px;cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden}
+      ha-card{margin:5px;width:calc(100% - 10px);cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden}
       .room{padding:16px 52px 16px 16px;height:100%;box-sizing:border-box;position:relative}
       b{display:block;font-size:18px;color:${fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2}
       .temp{color:${fg};font-size:14px;font-weight:700;opacity:.85;margin-top:2px;position:relative;z-index:2}
