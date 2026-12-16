@@ -227,9 +227,9 @@ class JarvisStatusCard extends HTMLElement{
  }
 }
 
-if (!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card", JarvisCameraCard);
-if (!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips", JarvisPresetChips);
-if (!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card", JarvisStatusCard);
+try{ if(!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card",JarvisCameraCard); }catch(e){}
+try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips",JarvisPresetChips); }catch(e){}
+try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
  {type:"jarvis-camera-card",name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},

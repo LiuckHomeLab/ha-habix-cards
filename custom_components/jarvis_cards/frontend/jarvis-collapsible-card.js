@@ -81,6 +81,6 @@ class JarvisCollapsibleCard extends HTMLElement {
     this._apply(); this._updateSummary();
   }
 }
-if (!customElements.get("jarvis-collapsible-card")) customElements.define("jarvis-collapsible-card", JarvisCollapsibleCard);
+try{ if(!customElements.get("jarvis-collapsible-card")) customElements.define("jarvis-collapsible-card",JarvisCollapsibleCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push({type:"jarvis-collapsible-card",name:"Jarvis Collapsible",description:"Sezione collassabile su mobile, sempre espansa su desktop"});
