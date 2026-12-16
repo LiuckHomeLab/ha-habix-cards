@@ -158,7 +158,7 @@ class JarvisWelcomeCard extends HTMLElement {
   _greeting(){
     const h = new Date().getHours();
     const g = h < 12 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera";
-    return this._config.name ? `${g},<br>${jcEsc(this._config.name)}!` : g;
+    return this._config.name ? `${g}, ${jcEsc(this._config.name)}!` : g;
   }
   _dateChip(){
     const d = new Date().toLocaleDateString("it-IT", {day:"numeric", month:"short"}).replace(".", "");
@@ -221,7 +221,8 @@ class JarvisWelcomeCard extends HTMLElement {
         background:var(--secondary-background-color,#262a35);border-radius:999px;padding:6px 14px;
         font-size:13px;font-weight:600;color:var(--primary-text-color,#e8eaf0)}
       .date ha-icon{--mdc-icon-size:18px;color:#ffc107}
-      .hi{font-size:28px;font-weight:800;line-height:1.15}
+      :host{container-type:inline-size}
+      .hi{font-size:clamp(18px,7.2cqw,28px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .weather{color:var(--secondary-text-color,#9aa3b2);margin:8px 0 18px}
       .scene-label{font-size:15px;font-weight:700;margin-bottom:10px}
       .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
