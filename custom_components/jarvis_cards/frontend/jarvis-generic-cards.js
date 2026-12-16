@@ -181,9 +181,10 @@ class JarvisPresetChips extends HTMLElement{
    .preset.active ha-icon{opacity:1}
    .preset.danger.active{background:rgba(255,107,94,.12);border-color:#ff6b5e;color:#ff8a7d}
    .empty{color:var(--secondary-text-color,#9aa3b2);font-size:13px}
+   .divider{height:1px;background:var(--divider-color,rgba(255,255,255,.12));margin:14px 0 2px}
   </style><ha-card><div class="wrap">
-   <div class="head"><span class="ico"><ha-icon icon="${jgEsc(c.icon||"mdi:fire")}"></ha-icon></span>
-    <div><b>${jgEsc(name)}</b>${sub?`<span>${jgEsc(sub)}</span>`:""}</div></div>
+   ${c.hide_header?"":`<div class="head"><span class="ico"><ha-icon icon="${jgEsc(c.icon||"mdi:fire")}"></ha-icon></span>
+    <div><b>${jgEsc(name)}</b>${sub?`<span>${jgEsc(sub)}</span>`:""}</div></div>`}
    ${opts.length?`<div class="presets">${opts.map(o=>{
      const key=String(o.value).toLowerCase();
      const danger=o.danger||["off","forced_off","forced"].includes(key);
@@ -192,6 +193,7 @@ class JarvisPresetChips extends HTMLElement{
      return`<button class="preset ${danger?"danger":""} ${key===current?"active":""}" data-value="${jgEsc(o.value)}">
        <ha-icon icon="${jgEsc(icon)}"></ha-icon><span class="pl">${jgEsc(label)}</span></button>`;
     }).join("")}</div>`:`<div class="empty">Nessun preset disponibile</div>`}
+   ${c.divider?`<div class="divider"></div>`:""}
   </div></ha-card>`;
   this.shadowRoot.querySelectorAll(".preset").forEach(el=>
    el.addEventListener("click",()=>this._pick(el.dataset.value)));
