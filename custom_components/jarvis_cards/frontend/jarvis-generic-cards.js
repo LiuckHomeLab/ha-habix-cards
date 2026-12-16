@@ -242,11 +242,12 @@ class JarvisStatusCard extends HTMLElement{
    .t span{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
    .pill{font-size:11px;font-weight:800;letter-spacing:.05em;padding:5px 11px;border-radius:99px;flex:none;
     background:rgba(${rgb},.16);color:${fg};text-transform:uppercase}
-   @container(max-width:300px){
-    .status{gap:10px;padding:12px}
+   @container(max-width:320px){
+    .status{gap:10px;padding:12px;flex-wrap:wrap;row-gap:8px}
     .ico{width:38px;height:38px}.ico ha-icon{--mdc-icon-size:20px}
-    .t b{font-size:15px}
-    .pill{font-size:10px;padding:4px 8px}
+    .t{flex:1 1 calc(100% - 48px)}
+    .t b{font-size:15px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+    .pill{font-size:10px;padding:4px 8px;margin-left:48px}
    }
   </style><ha-card><div class="status">
    <span class="ico"><ha-icon icon="${jgEsc(icon)}"></ha-icon></span>
