@@ -413,10 +413,12 @@ class JarvisPersonCard extends HTMLElement {
       .avatar{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
         background:var(--secondary-background-color,#39404f);font-weight:700;overflow:hidden}
       .avatar img{width:100%;height:100%;object-fit:cover}
-      .badge{position:absolute;left:44px;top:8px;width:16px;height:16px;border-radius:50%;
-        border:2px solid var(--card-background-color,#1c1f27);display:grid;place-items:center;color:#111318;
+      .badge{position:absolute;left:44px;top:8px;width:20px;height:20px;border-radius:50%;
+        border:2px solid var(--card-background-color,#1c1f27);box-sizing:border-box;
+        display:flex;align-items:center;justify-content:center;color:#111318;line-height:0;
         background:${home ? "#42a5f5" : "#66bb6a"}}
-      .badge ha-icon{--mdc-icon-size:10px}
+      .badge ha-icon{--mdc-icon-size:11px;display:flex;align-items:center;justify-content:center;
+        width:11px;height:11px;line-height:0;flex:none}
       b{display:block;font-size:16px}
       small{color:var(--secondary-text-color,#9aa3b2);display:block;font-size:13px}
     </style>
