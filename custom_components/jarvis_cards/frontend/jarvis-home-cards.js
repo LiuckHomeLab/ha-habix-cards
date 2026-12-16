@@ -363,8 +363,8 @@ class JarvisRoomCard extends HTMLElement {
       .room{padding:16px 52px 16px 16px;height:100%;box-sizing:border-box;position:relative}
       b{display:block;font-size:18px;color:${fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2}
       .temp{color:${fg};font-size:14px;font-weight:700;opacity:.85;margin-top:2px;position:relative;z-index:2}
-      .big{position:absolute;left:-40%;bottom:-55%;width:115%;aspect-ratio:1/1;border-radius:50%;background:rgba(${rgb},.18);color:${fg}}
-      .big ha-icon{position:absolute;left:61%;top:30%;--mdc-icon-size:clamp(60px,40cqw,92px);transform:translate(-50%,-50%)}
+      .big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin-top:25%;margin-left:-25%;width:75%;height:75%;max-width:none;max-height:none;border-radius:50%;background:rgba(${rgb},.2);color:${fg}}
+      .big ha-icon{position:absolute;left:50%;top:50%;--mdc-icon-size:45cqw;transform:translate(-50%,-50%)}
       .subs{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
       .sub{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;
         background:var(--secondary-background-color,#2c303c);color:var(--secondary-text-color,#9aa3b2);padding:0}
