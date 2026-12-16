@@ -231,6 +231,7 @@ class JarvisStatusCard extends HTMLElement{
    neutral:["158,158,158","#c9c9cd"],purple:["191,90,242","#d8a7f5"],blue:["66,165,245","#90caf9"]};
   const[rgb,fg]=over.color?jgColor(over.color):(tones[tone]||tones.neutral);
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
+   :host{container-type:inline-size}
    ha-card{cursor:pointer;${tone==="alarm"?`border:1px solid rgba(${rgb},.45)`:""}}
    .status{display:flex;align-items:center;gap:14px;padding:16px;box-sizing:border-box;max-width:100%;min-width:0}
    .ico{width:46px;height:46px;border-radius:50%;background:rgba(${rgb},.16);color:${fg};display:grid;place-items:center;flex:none}
@@ -239,6 +240,12 @@ class JarvisStatusCard extends HTMLElement{
    .t span{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
    .pill{font-size:11px;font-weight:800;letter-spacing:.05em;padding:5px 11px;border-radius:99px;flex:none;
     background:rgba(${rgb},.16);color:${fg};text-transform:uppercase}
+   @container(max-width:300px){
+    .status{gap:10px;padding:12px}
+    .ico{width:38px;height:38px}.ico ha-icon{--mdc-icon-size:20px}
+    .t b{font-size:15px}
+    .pill{font-size:10px;padding:4px 8px}
+   }
   </style><ha-card><div class="status">
    <span class="ico"><ha-icon icon="${jgEsc(icon)}"></ha-icon></span>
    <div class="t"><b>${jgEsc(name)}</b>${subtitle?`<span>${jgEsc(subtitle)}</span>`:""}</div>
@@ -249,12 +256,96 @@ class JarvisStatusCard extends HTMLElement{
  }
 }
 
+// ------------------------------------------------------------------ tabs
+// Tab a pillola segmentata: attivo pieno, conteggio, ricordata per dispositivo.
+// Config: {id, tabs:[{label, icon, badge, card:{...}}]} oppure cards:[...] per tab.
+class JarvisTabsCard extends HTMLElement{
+ constructor(){super();this.attachShadow({mode:"open"});this._built={};}
+ setConfig(config){
+  if(!Array.isArray(config.tabs)||!config.tabs.length)throw new Error("tabs richiesto");
+  this._config=config;
+  this._id=config.id||config.tabs.map(t=>t.label||"").join("-");
+  const saved=Number(localStorage.getItem("jarvis-tabs:"+this._id));
+  this._active=Number.isInteger(saved)&&saved>=0&&saved<config.tabs.length?saved:(config.active||0);
+  this._built={};
+  this._renderShell();
+ }
+ set hass(hass){
+  this._hass=hass;
+  Object.values(this._built).forEach(c=>{if(c)c.hass=hass;});
+ }
+ getCardSize(){return 6;}
+ getGridOptions(){return{columns:12,min_columns:6,rows:"auto"};}
+ _badge(tab){
+  if(tab.badge!==undefined&&tab.badge!==null)return String(tab.badge);
+  if(Array.isArray(tab.cards))return String(tab.cards.length);
+  if(Array.isArray(tab.card?.cards))return String(tab.card.cards.length);
+  return "";
+ }
+ async _show(i){
+  this._active=i;
+  localStorage.setItem("jarvis-tabs:"+this._id,String(i));
+  this.shadowRoot.querySelectorAll(".tab").forEach((el,j)=>{
+   el.classList.toggle("active",j===i);
+   el.setAttribute("aria-selected",j===i?"true":"false");
+  });
+  const body=this.shadowRoot.querySelector(".body");
+  if(!body)return;
+  if(!this._built[i]){
+   const tab=this._config.tabs[i];
+   const helpers=await window.loadCardHelpers();
+   const cfg=tab.card||{type:"vertical-stack",cards:tab.cards||[]};
+   this._built[i]=helpers.createCardElement(cfg);
+  }
+  body.innerHTML="";
+  this._built[i].hass=this._hass;
+  body.appendChild(this._built[i]);
+ }
+ _renderShell(){
+  if(!this._config)return;const tabs=this._config.tabs;
+  this.shadowRoot.innerHTML=`<style>${JG_BASE}
+   :host{background:transparent}
+   .tabs{display:grid;grid-template-columns:repeat(${tabs.length},minmax(0,1fr));max-width:100%;
+    background:var(--ha-card-background,var(--card-background-color,#1c2127));
+    border:1px solid var(--divider-color,#2a313a);border-radius:999px;padding:5px;gap:4px;margin-bottom:14px}
+   .tab{min-width:0;border:0;background:transparent;color:var(--secondary-text-color,#9aa3ad);
+    font:inherit;font-weight:700;font-size:13px;padding:11px 4px;border-radius:999px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:5px;transition:.2s;white-space:nowrap;overflow:hidden}
+   .tab ha-icon{--mdc-icon-size:17px;flex:none}
+   .tab .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
+   .tab .n{font-size:11px;background:var(--secondary-background-color,#2a313a);color:var(--primary-text-color,#c7ced6);
+    border-radius:999px;padding:2px 7px;font-weight:800;flex:none}
+   .tab.active{background:var(--primary-text-color,#f2f4f7);color:var(--card-background-color,#111418);
+    box-shadow:0 4px 14px rgba(0,0,0,.35)}
+   .tab.active .n{background:var(--card-background-color,#111418);color:var(--primary-text-color,#fff)}
+   .tab:not(.active):hover{color:var(--primary-text-color,#e6eaef)}
+   .body{min-width:0}
+   @media(max-width:640px){
+    .tabs{border-radius:22px}
+    .tab{font-size:11.5px;gap:4px;padding:10px 2px}
+    .tab .n{font-size:10px;padding:1px 5px}
+   }
+  </style>
+  <nav class="tabs" role="tablist">${tabs.map((t,i)=>{
+   const badge=this._badge(t);
+   return`<button class="tab ${i===this._active?"active":""}" role="tab" aria-selected="${i===this._active}" data-i="${i}">
+    ${t.icon?`<ha-icon icon="${jgEsc(t.icon)}"></ha-icon>`:""}<span class="lbl">${jgEsc(t.label||"")}</span>${badge?`<span class="n">${jgEsc(badge)}</span>`:""}
+   </button>`;
+  }).join("")}</nav><div class="body"></div>`;
+  this.shadowRoot.querySelectorAll(".tab").forEach(el=>
+   el.addEventListener("click",()=>this._show(Number(el.dataset.i))));
+  this._show(this._active);
+ }
+}
+
 try{ if(!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card",JarvisCameraCard); }catch(e){}
 try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips",JarvisPresetChips); }catch(e){}
 try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
+try{ if(!customElements.get("jarvis-tabs-card")) customElements.define("jarvis-tabs-card",JarvisTabsCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
  {type:"jarvis-camera-card",name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
  {type:"jarvis-preset-chips",name:"Jarvis Preset Chips",description:"Preset a icona per select e climate"},
  {type:"jarvis-status-card",name:"Jarvis Status",description:"Stato parlante con pill colorata"},
+ {type:"jarvis-tabs-card",name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
 );

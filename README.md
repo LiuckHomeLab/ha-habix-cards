@@ -37,6 +37,7 @@ Replica fedele dello stile Lovelace Minimalist della Home, senza button-card né
 - `custom:jarvis-camera-card` — snapshot statico (niente rotella), tap = live, tap di nuovo = snapshot. `entity` live, `snapshot_entity` opzionale, chip `battery_entity`/`motion_entity`/`detection_entity` solo se configurate. Batteria: sensore %, binario (on = scarica) o tensione; con `battery_voltage_entity` (o sensore sorella Blink `…_battery_voltage`) mostra anche i volt.
 - `custom:jarvis-preset-chips` — preset a icona per `select`/`input_select`/`climate`, attivo evidenziato; `options` opzionali con `value`/`label`/`icon`/`danger`, altrimenti opzioni dell'entità con icone italiane di default.
 - `custom:jarvis-status-card` — icona, titolo, sottotitolo e pill di stato parlante; `state_map` per stato con `label`/`subtitle`/`icon`/`color`/`tone` (ok/alarm/warn/neutral), tap = more-info o `tap_action`.
+- `custom:jarvis-tabs-card` — tab a pillola segmentata (attivo pieno, icona + conteggio automatico dalle card contenute o `badge`), tab attiva ricordata per dispositivo (`id`). Ogni tab: `label`, `icon`, `card` (o `cards`).
 - `custom:jarvis-title-card` — titolo di sezione trasparente, sottotitolo opzionale.
 
 ```yaml
