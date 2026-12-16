@@ -1,8 +1,30 @@
 class JarvisCollapsibleCard extends HTMLElement {
-  setConfig(config){ if(!config.title) throw new Error("title richiesto"); this._config={expanded:false,...config}; this._id=config.id||config.title; const saved=localStorage.getItem("jarvis-collapsible:"+this._id); this._open=saved!==null?saved==="1":!!config.expanded; this._built=false; this._renderShell(); }
+  setConfig(config){
+    if(!config.title) throw new Error("title richiesto");
+    this._config={expanded:false,desktop_expanded:true,breakpoint:900,...config};
+    this._id=config.id||config.title;
+    const saved=localStorage.getItem("jarvis-collapsible:"+this._id);
+    this._open=saved!==null?saved==="1":!!config.expanded;
+    this._built=false;
+    this._setupMediaQuery();
+    this._renderShell();
+  }
   set hass(hass){ this._hass=hass; if(this._cards) this._cards.forEach(c=>c.hass=hass); this._updateSummary(); }
-  getCardSize(){ return this._open?6:1; }
+  getCardSize(){ return this._effectiveOpen()?6:1; }
   getGridOptions(){ return {columns:12,min_columns:6,rows:"auto"}; }
+  // Desktop (larghezza >= breakpoint): sempre espansa, niente accordion.
+  // Mobile: collassabile, una aperta alla volta per group, stato ricordato.
+  _isDesktop(){ return !!(this._config?.desktop_expanded && this._mql?.matches); }
+  _effectiveOpen(){ return this._isDesktop() || this._open; }
+  _setupMediaQuery(){
+    const bp=Number(this._config.breakpoint)||900;
+    if(this._mql && this._bp===bp) return;
+    if(this._mql && this._mqlListener) this._mql.removeEventListener("change",this._mqlListener);
+    this._bp=bp;
+    this._mql=window.matchMedia(`(min-width: ${bp}px)`);
+    this._mqlListener=()=>this._apply();
+    this._mql.addEventListener("change",this._mqlListener);
+  }
   _summary(){
     const c=this._config, h=this._hass; if(!h) return c.summary||"";
     if(c.summary_entities?.length){ const on=c.summary_entities.filter(e=>["on","heat","cool","running"].includes(h.states[e]?.state)).length; const un=c.summary_entities.filter(e=>!h.states[e]||h.states[e].state==="unavailable").length; return `${on} accese`+(un?` · ${un} non disponibile`:""); }
@@ -18,17 +40,28 @@ class JarvisCollapsibleCard extends HTMLElement {
     this._cards.forEach(c=>{ c.hass=this._hass; body.appendChild(c); });
   }
   _toggle(){
+    if(this._isDesktop()) return; // su PC non si collassa, stato mobile intatto
     this._open=!this._open;
     localStorage.setItem("jarvis-collapsible:"+this._id,this._open?"1":"0");
     if(this._open&&this._config.group) window.dispatchEvent(new CustomEvent("jarvis-collapsible-open",{detail:{group:this._config.group,id:this._id}}));
     this._apply();
   }
-  _apply(){ const sec=this.querySelector(".sec"); if(!sec)return; sec.classList.toggle("open",this._open); if(this._open) this._buildCards(); }
-  connectedCallback(){
-    this._listener=(e)=>{ if(this._config?.group&&e.detail.group===this._config.group&&e.detail.id!==this._id&&this._open){ this._open=false; localStorage.setItem("jarvis-collapsible:"+this._id,"0"); this._apply(); } };
-    window.addEventListener("jarvis-collapsible-open",this._listener);
+  _apply(){
+    const sec=this.querySelector(".sec"); if(!sec)return;
+    sec.classList.toggle("open",this._effectiveOpen());
+    sec.classList.toggle("desktop",this._isDesktop());
+    if(this._effectiveOpen()) this._buildCards();
   }
-  disconnectedCallback(){ window.removeEventListener("jarvis-collapsible-open",this._listener); }
+  connectedCallback(){
+    this._listener=(e)=>{ if(this._isDesktop()) return; if(this._config?.group&&e.detail.group===this._config.group&&e.detail.id!==this._id&&this._open){ this._open=false; localStorage.setItem("jarvis-collapsible:"+this._id,"0"); this._apply(); } };
+    window.addEventListener("jarvis-collapsible-open",this._listener);
+    if(this._config){ this._setupMediaQuery(); this._apply(); }
+  }
+  disconnectedCallback(){
+    window.removeEventListener("jarvis-collapsible-open",this._listener);
+    if(this._mql && this._mqlListener) this._mql.removeEventListener("change",this._mqlListener);
+    this._mql=null; this._bp=null;
+  }
   _renderShell(){
     if(!this._config) return;
     this.innerHTML=`<style>
@@ -38,6 +71,8 @@ class JarvisCollapsibleCard extends HTMLElement {
       .t{flex:1;min-width:0}.t b{display:block;font-size:16px}.summary{color:var(--secondary-text-color,#9a9a9e);font-size:13px}
       .chev{color:var(--secondary-text-color);transition:.25s}.sec.open .chev{transform:rotate(180deg)}
       .body{display:none;padding:0 12px 12px;flex-direction:column;gap:8px}.sec.open .body{display:flex}
+      .sec.desktop .head{cursor:default}
+      .sec.desktop .chev{display:none}
     </style>
     <div class="sec"><div class="head"><div class="ico"><ha-icon icon="${this._config.icon||"mdi:folder"}"></ha-icon></div>
     <div class="t"><b>${this._config.title}</b><span class="summary"></span></div>
@@ -48,4 +83,4 @@ class JarvisCollapsibleCard extends HTMLElement {
 }
 customElements.define("jarvis-collapsible-card",JarvisCollapsibleCard);
 window.customCards=window.customCards||[];
-window.customCards.push({type:"jarvis-collapsible-card",name:"Jarvis Collapsible",description:"Sezione collassabile con riassunto e card annidate"});
+window.customCards.push({type:"jarvis-collapsible-card",name:"Jarvis Collapsible",description:"Sezione collassabile su mobile, sempre espansa su desktop"});
