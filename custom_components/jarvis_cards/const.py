@@ -1,5 +1,8 @@
 """Costanti per Jarvis Cards."""
 
 DOMAIN = "jarvis_cards"
-VERSION = "0.1.1"
-CARD_URL = "/jarvis_cards/jarvis-collapsible-card.js"
+VERSION = "0.2.0"
+CARD_URLS = [
+    "/jarvis_cards/jarvis-collapsible-card.js",
+    "/jarvis_cards/jarvis-home-cards.js",
+]

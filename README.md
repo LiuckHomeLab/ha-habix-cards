@@ -26,3 +26,24 @@ cards:
 ```
 
 Riassunto alternativo: `summary_entities: [...]` conta le entità accese, oppure `summary: "testo"`.
+
+## Card Home
+
+Replica dello stile Lovelace Minimalist della Home, senza button-card né template ULM.
+
+- `custom:jarvis-welcome-card` — saluto per fascia oraria, meteo e 3 pulsanti di stato (`buttons` con `state_entity`/`state_map` per icona, nome e colore in base allo stato; `collapse_entity` opzionale per nascondere i pulsanti).
+- `custom:jarvis-room-card` — stanza con icona colorata (`color`: red/yellow/blue/purple/green/pink/grey), temperatura dall'entità clima/meteo, sotto-entità toccabili (`sub_entities`, tap = toggle), tap = navigazione (`navigation_path` o `tap_action`).
+- `custom:jarvis-person-card` — foto entità (o iniziali), badge presenza, stato in italiano; tap = more-info.
+- `custom:jarvis-title-card` — titolo di sezione trasparente, sottotitolo opzionale.
+
+```yaml
+type: custom:jarvis-room-card
+name: Soggiorno
+entity: climate.caleffi_code_gateway_fd200000_sala_cucina
+icon: mdi:sofa
+color: yellow
+navigation_path: /stanze-soggiorno/0
+sub_entities:
+  - entity_id: light.piantana
+    color: yellow
+```

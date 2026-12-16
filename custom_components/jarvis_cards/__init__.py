@@ -1,4 +1,4 @@
-"""Jarvis Cards: card Lovelace generiche (sezioni collassabili)."""
+"""Jarvis Cards: card Lovelace generiche."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
-from .const import CARD_URL, DOMAIN, VERSION
+from .const import CARD_URLS, DOMAIN, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -25,7 +25,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             await hass.http.async_register_static_paths(
                 [StaticPathConfig("/jarvis_cards", frontend_dir, False)]
             )
-            add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+            for url in CARD_URLS:
+                add_extra_js_url(hass, f"{url}?v={VERSION}")
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Registrazione card Jarvis Cards fallita")
     return True
