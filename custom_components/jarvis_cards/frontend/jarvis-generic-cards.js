@@ -210,11 +210,11 @@ class JarvisStatusCard extends HTMLElement{
   const[rgb,fg]=over.color?jgColor(over.color):(tones[tone]||tones.neutral);
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
    ha-card{cursor:pointer;${tone==="alarm"?`border:1px solid rgba(${rgb},.45)`:""}}
-   .status{display:flex;align-items:center;gap:14px;padding:16px}
+   .status{display:flex;align-items:center;gap:14px;padding:16px;box-sizing:border-box;max-width:100%;min-width:0}
    .ico{width:46px;height:46px;border-radius:50%;background:rgba(${rgb},.16);color:${fg};display:grid;place-items:center;flex:none}
    .ico ha-icon{--mdc-icon-size:24px}
    .t{flex:1;min-width:0}.t b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-   .t span{color:var(--secondary-text-color,#9aa3b2);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .t span{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
    .pill{font-size:11px;font-weight:800;letter-spacing:.05em;padding:5px 11px;border-radius:99px;flex:none;
     background:rgba(${rgb},.16);color:${fg};text-transform:uppercase}
   </style><ha-card><div class="status">
