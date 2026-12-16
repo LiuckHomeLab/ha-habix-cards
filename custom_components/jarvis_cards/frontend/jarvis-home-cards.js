@@ -44,6 +44,103 @@ const JC_BASE = `
   .muted{color:var(--secondary-text-color,#9aa3b2)}
 `;
 
+
+// ---------------------------------------------------------------- weather
+const JC_WX_COND = {"sunny":"Soleggiato","clear-night":"Sereno","partlycloudy":"Parzialmente nuvoloso",
+  "cloudy":"Nuvoloso","rainy":"Pioggia","pouring":"Pioggia intensa","snowy":"Neve",
+  "snowy-rainy":"Neve e pioggia","fog":"Nebbia","hail":"Grandine","lightning":"Temporale",
+  "lightning-rainy":"Temporale","windy":"Ventoso","windy-variant":"Ventoso","exceptional":"Eccezionale"};
+function jcWxIcon(cond, size){
+  const cloud = (fill, dy=0) => `<g fill="${fill}" transform="translate(0 ${dy})"><ellipse cx="27" cy="40" rx="17" ry="12"/><ellipse cx="40" cy="33" rx="14" ry="11"/><rect x="11" y="38" width="40" height="13" rx="6.5"/></g>`;
+  const drops = `<g stroke="#42a5f5" stroke-width="4" stroke-linecap="round"><path d="M20 52l-3 7"/><path d="M33 52l-3 7"/><path d="M46 52l-3 7"/></g>`;
+  let body;
+  switch(cond){
+    case "sunny": body = `<circle cx="32" cy="32" r="14" fill="#ffc107"/><g stroke="#ffc107" stroke-width="4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13 13l5 5M46 46l5 5M51 13l-5 5M18 46l-5 5"/></g>`; break;
+    case "clear-night": body = `<path d="M42 8a24 24 0 1 0 14 34A27 27 0 0 1 42 8z" fill="#ffd54f"/>`; break;
+    case "partlycloudy": body = `<circle cx="42" cy="20" r="11" fill="#ffc107"/>${cloud("#eceff4",2)}`; break;
+    case "rainy": case "pouring": body = cloud("#b8c0cf",-6) + drops; break;
+    case "snowy": case "snowy-rainy": body = cloud("#dfe6f2",-6) + `<g fill="#90caf9"><circle cx="20" cy="54" r="3"/><circle cx="33" cy="58" r="3"/><circle cx="46" cy="54" r="3"/></g>`; break;
+    case "hail": body = cloud("#b8c0cf",-6) + `<g fill="#b3e5fc"><circle cx="20" cy="54" r="3.4"/><circle cx="33" cy="58" r="3.4"/><circle cx="46" cy="54" r="3.4"/></g>`; break;
+    case "lightning": case "lightning-rainy": body = cloud("#9aa7bd",-6) + `<path d="M34 44l-8 14h7l-4 9 12-15h-7l5-8z" fill="#ffc107"/>`; break;
+    case "fog": body = cloud("#b8c0cf",-8) + `<g stroke="#90a4ae" stroke-width="4" stroke-linecap="round"><path d="M16 54h32M22 61h24"/></g>`; break;
+    case "windy": case "windy-variant": body = `<g stroke="#90caf9" stroke-width="5" stroke-linecap="round" fill="none"><path d="M8 26h30a8 8 0 1 0-8-8"/><path d="M8 40h38a8 8 0 1 1-8 8"/></g>`; break;
+    default: body = cloud("#b8c0cf");
+  }
+  return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
+}
+const JC_WX_CACHE = new Map(); // entity -> {at, hourly, daily, promise}
+const JC_WX_TTL = 10 * 60 * 1000;
+async function jcWxForecast(hass, entityId){
+  const hit = JC_WX_CACHE.get(entityId);
+  if(hit && Date.now() - hit.at < JC_WX_TTL) return hit;
+  if(hit?.promise) return hit.promise;
+  const one = async (type) => {
+    try{
+      const res = await hass.callService("weather", "get_forecasts", {type}, {entity_id: entityId}, false, true);
+      return res?.response?.[entityId]?.forecast || res?.[entityId]?.forecast || [];
+    }catch(e){ return []; }
+  };
+  const promise = (async () => {
+    const [hourly, daily] = await Promise.all([one("hourly"), one("daily")]);
+    const entry = {at: Date.now(), hourly, daily};
+    JC_WX_CACHE.set(entityId, entry);
+    return entry;
+  })();
+  JC_WX_CACHE.set(entityId, {at: hit?.at || 0, hourly: hit?.hourly || [], daily: hit?.daily || [], promise});
+  return promise;
+}
+function jcWxAgo(iso){
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if(min < 1) return "Aggiornato ora";
+  if(min === 1) return "Aggiornato 1 minuto fa";
+  if(min < 60) return `Aggiornato ${min} minuti fa`;
+  const h = Math.round(min / 60);
+  return h === 1 ? "Aggiornato 1 ora fa" : `Aggiornato ${h} ore fa`;
+}
+function jcWxCompass(deg){
+  if(deg == null || isNaN(deg)) return "";
+  return ["N","NE","E","SE","S","SO","O","NO"][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
+const JC_WX_CSS = `
+  .wx-back{position:fixed;inset:0;z-index:999;background:rgba(5,7,10,.62);backdrop-filter:blur(3px);
+    display:grid;place-items:center;padding:22px;box-sizing:border-box}
+  .wx-dialog{width:min(580px,100%);max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,#20242f,#191d26);
+    border:1px solid rgba(255,255,255,.06);border-radius:28px;box-shadow:0 30px 80px rgba(0,0,0,.65);
+    color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wx-hero{padding:22px 24px 18px;background:radial-gradient(420px 220px at 85% -40px,rgba(255,193,7,.22),transparent 60%),radial-gradient(420px 260px at 0% 0%,rgba(66,165,245,.18),transparent 60%)}
+  .wx-top{display:flex;align-items:flex-start;justify-content:space-between}
+  .wx-place{color:#9aa3b2;font-size:13px}.wx-place b{display:block;color:#fff;font-size:20px;margin-top:1px}
+  .wx-close{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.07);color:#c9cfdb;font-size:18px;cursor:pointer}
+  .wx-now{display:flex;align-items:center;gap:18px;margin-top:14px}
+  .wx-temp{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.02em}
+  .wx-cond{font-size:17px;font-weight:700;margin-top:4px}
+  .wx-sub{color:#9aa3b2;font-size:13.5px;margin-top:3px}
+  .wx-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 24px 18px}
+  .wx-chip{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.05);border-radius:18px;padding:12px 14px}
+  .wx-chip .lab{color:#9aa3b2;font-size:12px}
+  .wx-chip .val{font-size:19px;font-weight:800;margin-top:4px}.wx-chip .val small{font-size:12.5px;color:#9aa3b2;font-weight:600}
+  .wx-section{padding:4px 24px 18px}
+  .wx-section h2{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:#9aa3b2;margin:10px 0 12px}
+  .wx-hours{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.wx-hours::-webkit-scrollbar{display:none}
+  .wx-hour{flex:0 0 64px;text-align:center;background:rgba(255,255,255,.04);border-radius:16px;padding:10px 4px 8px;box-sizing:border-box}
+  .wx-hour.now-h{background:rgba(66,165,245,.16);outline:1px solid rgba(66,165,245,.35)}
+  .wx-hour .h{font-size:12px;color:#9aa3b2;font-weight:700}
+  .wx-hour .t{font-weight:800}.wx-hour .p{font-size:11px;color:#64b5f6;margin-top:3px;min-height:14px}
+  .wx-bar{height:34px;display:flex;align-items:flex-end;justify-content:center;margin-top:6px}
+  .wx-bar i{display:block;width:6px;border-radius:99px;background:linear-gradient(180deg,#ffc107,#ff8f00)}
+  .wx-day{display:grid;grid-template-columns:52px 34px 1fr 150px;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid rgba(255,255,255,.055)}
+  .wx-day:first-child{border-top:0}.wx-day .d{font-weight:700;text-transform:capitalize}
+  .wx-day .d small{display:block;color:#9aa3b2;font-weight:600;font-size:11.5px}
+  .wx-day .prec{color:#64b5f6;font-size:12px;font-weight:700}
+  .wx-range{display:flex;align-items:center;gap:9px;justify-content:flex-end;font-weight:700}
+  .wx-range .lo{color:#9aa3b2}.wx-track{width:74px;height:6px;border-radius:99px;background:rgba(255,255,255,.09);position:relative;flex:none}
+  .wx-track i{position:absolute;top:0;height:6px;border-radius:99px;background:linear-gradient(90deg,#42a5f5,#ffc107,#ff7043)}
+  .wx-foot{padding:0 24px 20px;color:#6f7787;font-size:12px;display:flex;justify-content:space-between;gap:12px}
+  .wx-loading{padding:0 24px 22px;color:#9aa3b2;font-size:14px}
+  @media(max-width:560px){.wx-back{padding:0;place-items:end center}.wx-dialog{border-radius:28px 28px 0 0;width:100%;max-height:94vh}
+    .wx-temp{font-size:54px}.wx-day{grid-template-columns:46px 30px 1fr 132px}.wx-track{width:52px}}
+`;
+
 // ---------------------------------------------------------------- welcome
 class JarvisWelcomeCard extends HTMLElement {
   constructor(){ super(); this.attachShadow({mode:"open"}); }
@@ -53,6 +150,7 @@ class JarvisWelcomeCard extends HTMLElement {
     this._render();
   }
   set hass(hass){ this._hass = hass; this._render(); }
+  disconnectedCallback(){ document.removeEventListener("keydown", this._wxKey); }
   getCardSize(){ return 4; }
   getGridOptions(){ return {columns:12, min_columns:6, rows:"auto"}; }
   _greeting(){
@@ -68,16 +166,15 @@ class JarvisWelcomeCard extends HTMLElement {
       "snowy-rainy":"mdi:weather-snowy-rainy","fog":"mdi:weather-fog","hail":"mdi:weather-hail",
       "lightning":"mdi:weather-lightning","lightning-rainy":"mdi:weather-lightning-rainy",
       "windy":"mdi:weather-windy","windy-variant":"mdi:weather-windy-variant","exceptional":"mdi:weather-cloudy-alert"};
-    return `<span class="date"><ha-icon icon="${icons[cond] || "mdi:calendar"}"></ha-icon>${jcEsc(d)}</span>`;
+    const inner = `<ha-icon icon="${icons[cond] || "mdi:calendar"}"></ha-icon>${jcEsc(d)}`;
+    return this._config.weather_entity && this._config.weather_detail !== false
+      ? `<button class="date" id="wxchip" title="Dettaglio meteo">${inner}</button>`
+      : `<span class="date">${inner}</span>`;
   }
   _weather(){
     const s = this._hass?.states[this._config.weather_entity];
     if(!s) return "";
-    const map = {"sunny":"Soleggiato","clear-night":"Sereno","partlycloudy":"Parzialmente nuvoloso",
-      "cloudy":"Nuvoloso","rainy":"Pioggia","pouring":"Pioggia intensa","snowy":"Neve",
-      "snowy-rainy":"Neve e pioggia","fog":"Nebbia","hail":"Grandine","lightning":"Temporale",
-      "lightning-rainy":"Temporale","windy":"Ventoso","windy-variant":"Ventoso","exceptional":"Eccezionale"};
-    const cond = map[s.state] || s.state;
+    const cond = JC_WX_COND[s.state] || s.state;
     const temp = s.attributes.temperature;
     return `${cond}${temp != null ? " · " + jcNum(temp) + " °C" : ""}`;
   }
@@ -93,16 +190,20 @@ class JarvisWelcomeCard extends HTMLElement {
   }
   _render(){
     if(!this._config) return;
+    if(!this._built){
+      this._built = true;
+      this.shadowRoot.innerHTML = `<style>${JC_WX_CSS}</style><div id="card"></div><div id="wx"></div>`;
+    }
     const c = this._config;
     const collapsed = c.collapse_entity && this._hass?.states[c.collapse_entity]?.state === "on";
-    this.shadowRoot.innerHTML = `<style>${JC_BASE}
+    this.shadowRoot.querySelector("#card").innerHTML = `<style>${JC_BASE}
       .wrap{padding:18px}
       .top{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin-bottom:14px}
       .chev{width:36px;height:36px;border-radius:50%;cursor:pointer;color:var(--secondary-text-color);
         transition:.25s;background:var(--secondary-background-color,#262a35);border:0;padding:0;display:grid;place-items:center}
       .chev ha-icon{--mdc-icon-size:20px}
       .chev.closed{transform:rotate(-90deg)}
-      .date{justify-self:center;display:inline-flex;align-items:center;gap:6px;
+      .date{justify-self:center;display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;
         background:var(--secondary-background-color,#262a35);border-radius:999px;padding:6px 14px;
         font-size:13px;font-weight:600;color:var(--primary-text-color,#e8eaf0)}
       .date ha-icon{--mdc-icon-size:18px;color:#ffc107}
@@ -132,6 +233,91 @@ class JarvisWelcomeCard extends HTMLElement {
       const b = c.buttons[i];
       jcAction(this, this._hass, b.tap_action || {action:"toggle"}, b.entity_id);
     }));
+    this.shadowRoot.querySelector("#wxchip")?.addEventListener("click", () => this._openWeather());
+  }
+  async _openWeather(){
+    const entityId = this._config.weather_entity;
+    if(!entityId || !this._hass?.states[entityId]) return;
+    this._wxOpen = true;
+    this._wxKey = (e) => { if(e.key === "Escape") this._closeWeather(); };
+    document.addEventListener("keydown", this._wxKey);
+    const cached = JC_WX_CACHE.get(entityId);
+    this._renderWeather(cached && Date.now() - cached.at < JC_WX_TTL ? cached : null);
+    const data = await jcWxForecast(this._hass, entityId);
+    if(this._wxOpen) this._renderWeather(data);
+  }
+  _closeWeather(){
+    this._wxOpen = false;
+    document.removeEventListener("keydown", this._wxKey);
+    const wx = this.shadowRoot.querySelector("#wx");
+    if(wx) wx.innerHTML = "";
+  }
+  _renderWeather(data){
+    const c = this._config;
+    const s = this._hass?.states[c.weather_entity];
+    const wx = this.shadowRoot.querySelector("#wx");
+    if(!s || !wx) return;
+    const a = s.attributes;
+    const today = data?.daily?.[0];
+    const maxmin = today ? ` · max ${jcNum(today.temperature)}° · min ${jcNum(today.templow)}°` : "";
+    const place = c.weather_place || "";
+    const title = a.friendly_name || "Meteo";
+    const chips = [
+      a.humidity != null ? ["💧 Umidità", `${jcNum(a.humidity)}<small> %</small>`] : null,
+      a.wind_speed != null ? ["🌬 Vento", `${jcNum(a.wind_speed)}<small> ${jcEsc(a.wind_speed_unit || "km/h")} ${jcWxCompass(a.wind_bearing)}</small>`] : null,
+      a.pressure != null ? ["🧭 Pressione", `${jcNum(a.pressure)}<small> ${jcEsc(a.pressure_unit || "hPa")}</small>`] : null,
+    ].filter(Boolean);
+    let hoursHtml = "", daysHtml = "";
+    if(data){
+      const now = Date.now();
+      const hours = (data.hourly || []).filter((f) => new Date(f.datetime).getTime() > now - 3600e3).slice(0, 12);
+      if(hours.length){
+        const temps = hours.map((f) => f.temperature);
+        const lo = Math.min(...temps), hi = Math.max(...temps), span = Math.max(hi - lo, 0.1);
+        hoursHtml = `<div class="wx-section"><h2>Prossime ore</h2><div class="wx-hours">${hours.map((f, i) => {
+          const d = new Date(f.datetime);
+          const label = i === 0 && d.getTime() <= now ? "Ora" : String(d.getHours()).padStart(2, "0");
+          const prob = f.precipitation_probability;
+          return `<div class="wx-hour${i === 0 ? " now-h" : ""}"><div class="h">${label}</div>${jcWxIcon(f.condition, 28)}
+            <div class="t">${jcNum(f.temperature)}°</div>
+            <div class="wx-bar"><i style="height:${10 + 24 * (f.temperature - lo) / span}px"></i></div>
+            <div class="p">${prob ? "💧 " + jcNum(prob) + "%" : ""}</div></div>`;
+        }).join("")}</div></div>`;
+      }
+      const days = (data.daily || []).slice(0, 7);
+      if(days.length){
+        const lo = Math.min(...days.map((f) => f.templow ?? f.temperature));
+        const hi = Math.max(...days.map((f) => f.temperature));
+        const span = Math.max(hi - lo, 0.1);
+        daysHtml = `<div class="wx-section"><h2>Prossimi giorni</h2><div>${days.map((f, i) => {
+          const d = new Date(f.datetime);
+          const wd = i === 0 ? "Oggi" : d.toLocaleDateString("it-IT", {weekday:"short"}).replace(".", "");
+          const dm = d.toLocaleDateString("it-IT", {day:"numeric", month:"short"}).replace(".", "");
+          const fLo = f.templow ?? f.temperature;
+          const left = 100 * (fLo - lo) / span, width = Math.max(100 * (f.temperature - fLo) / span, 8);
+          const prob = f.precipitation_probability;
+          return `<div class="wx-day"><div class="d">${jcEsc(wd)}<small>${jcEsc(dm)}</small></div>${jcWxIcon(f.condition, 30)}
+            <div class="prec">${prob ? "💧 " + jcNum(prob) + "%" : ""}</div>
+            <div class="wx-range"><span class="lo">${jcNum(fLo)}°</span>
+            <span class="wx-track"><i style="left:${left}%;width:${width}%"></i></span>
+            <span>${jcNum(f.temperature)}°</span></div></div>`;
+        }).join("")}</div></div>`;
+      }
+    }
+    wx.innerHTML = `<div class="wx-back" id="wxback"><div class="wx-dialog" role="dialog" aria-label="Dettaglio meteo">
+      <div class="wx-hero"><div class="wx-top">
+        <div class="wx-place">${jcEsc(place)}<b>${jcEsc(title)}</b></div>
+        <button class="wx-close" id="wxclose" aria-label="Chiudi">✕</button></div>
+        <div class="wx-now">${jcWxIcon(s.state, 92)}
+          <div><div class="wx-temp">${a.temperature != null ? jcNum(a.temperature) + "°" : "—"}</div>
+          <div class="wx-cond">${jcEsc(JC_WX_COND[s.state] || s.state)}</div>
+          <div class="wx-sub">${jcWxAgo(s.last_updated)}${maxmin}</div></div></div></div>
+      ${chips.length ? `<div class="wx-chips">${chips.map(([lab, val]) => `<div class="wx-chip"><div class="lab">${lab}</div><div class="val">${val}</div></div>`).join("")}</div>` : ""}
+      ${data ? (hoursHtml + daysHtml || `<div class="wx-loading">Previsioni non disponibili.</div>`) : `<div class="wx-loading">Carico le previsioni…</div>`}
+      <div class="wx-foot"><span>${jcEsc(a.attribution ? "Previsioni met.no" : "")}</span><span>${jcEsc(c.weather_entity)}</span></div>
+    </div></div>`;
+    wx.querySelector("#wxclose").addEventListener("click", () => this._closeWeather());
+    wx.querySelector("#wxback").addEventListener("click", (e) => { if(e.target.id === "wxback") this._closeWeather(); });
   }
 }
 
