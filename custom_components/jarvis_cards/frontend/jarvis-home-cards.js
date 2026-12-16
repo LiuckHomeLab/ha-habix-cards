@@ -46,6 +46,7 @@ const JC_BASE = `
 
 // ---------------------------------------------------------------- welcome
 class JarvisWelcomeCard extends HTMLElement {
+  constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.weather_entity && !config.buttons) throw new Error("weather_entity o buttons richiesti");
     this._config = config;
@@ -84,7 +85,7 @@ class JarvisWelcomeCard extends HTMLElement {
     if(!this._config) return;
     const c = this._config;
     const collapsed = c.collapse_entity && this._hass?.states[c.collapse_entity]?.state === "on";
-    this.innerHTML = `<style>${JC_BASE}
+    this.shadowRoot.innerHTML = `<style>${JC_BASE}
       .wrap{padding:18px}
       .hi{font-size:24px;font-weight:700;display:flex;align-items:center;gap:8px}
       .hi .chev{margin-left:auto;cursor:pointer;color:var(--secondary-text-color);transition:.25s;background:none;border:0;padding:4px}
@@ -97,7 +98,7 @@ class JarvisWelcomeCard extends HTMLElement {
       .scene .ic{width:46px;height:46px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
         background:rgba(var(--rgb),.18);color:var(--fg)}
       .scene .ic ha-icon{--mdc-icon-size:26px}
-      .scene .nm{color:var(--fg);display:block;line-height:1.25}
+      .scene .nm{color:var(--fg);display:block;line-height:1.25;white-space:normal;overflow-wrap:break-word}
     </style>
     <ha-card><div class="wrap">
       <div class="hi">${jcEsc(this._greeting())}
@@ -106,9 +107,9 @@ class JarvisWelcomeCard extends HTMLElement {
       <div class="weather">${jcEsc(this._weather())}</div>
       ${collapsed ? "" : `<div class="scenes">${(c.buttons || []).map((b) => this._button(b)).join("")}</div>`}
     </div></ha-card>`;
-    this.querySelector("#chev")?.addEventListener("click", () =>
+    this.shadowRoot.querySelector("#chev")?.addEventListener("click", () =>
       this._hass?.callService("input_boolean", "toggle", {entity_id: c.collapse_entity}));
-    this.querySelectorAll(".scene").forEach((el, i) => el.addEventListener("click", () => {
+    this.shadowRoot.querySelectorAll(".scene").forEach((el, i) => el.addEventListener("click", () => {
       const b = c.buttons[i];
       jcAction(this, this._hass, b.tap_action || {action:"toggle"}, b.entity_id);
     }));
@@ -117,6 +118,7 @@ class JarvisWelcomeCard extends HTMLElement {
 
 // ------------------------------------------------------------------- room
 class JarvisRoomCard extends HTMLElement {
+  constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.name) throw new Error("name richiesto");
     this._config = config;
@@ -149,7 +151,7 @@ class JarvisRoomCard extends HTMLElement {
     const c = this._config;
     const [rgb, fg] = jcColor(c.color);
     const unavailable = c.entity && this._hass && (!this._hass.states[c.entity] || this._hass.states[c.entity].state === "unavailable");
-    this.innerHTML = `<style>${JC_BASE}
+    this.shadowRoot.innerHTML = `<style>${JC_BASE}
       ha-card{margin:5px;cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px}
       .room{padding:16px;height:100%;box-sizing:border-box;display:flex;flex-direction:column}
       .ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;
@@ -174,11 +176,11 @@ class JarvisRoomCard extends HTMLElement {
       <div class="temp">${jcEsc(this._label())}</div>
       <div class="subs">${(c.sub_entities || []).map((s) => this._sub(s)).join("")}</div>
     </div></ha-card>`;
-    this.querySelector("ha-card").addEventListener("click", () => {
+    this.shadowRoot.querySelector("ha-card").addEventListener("click", () => {
       const action = c.tap_action || (c.navigation_path ? {action:"navigate", navigation_path:c.navigation_path} : null);
       jcAction(this, this._hass, action, c.entity);
     });
-    this.querySelectorAll(".sub").forEach((el) => el.addEventListener("click", (e) => {
+    this.shadowRoot.querySelectorAll(".sub").forEach((el) => el.addEventListener("click", (e) => {
       e.stopPropagation();
       jcAction(this, this._hass, {action:"toggle"}, el.dataset.entity);
     }));
@@ -187,6 +189,7 @@ class JarvisRoomCard extends HTMLElement {
 
 // ----------------------------------------------------------------- person
 class JarvisPersonCard extends HTMLElement {
+  constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.entity) throw new Error("entity richiesto");
     this._config = config;
@@ -204,7 +207,7 @@ class JarvisPersonCard extends HTMLElement {
     const label = !s ? "—" : home ? "Casa" : s.state === "not_home" ? "Fuori casa" : s.state;
     const pic = c.use_entity_picture !== false && s?.attributes.entity_picture;
     const initials = name.split(/\s+/).map((w) => w[0]).slice(0,2).join("").toUpperCase();
-    this.innerHTML = `<style>${JC_BASE}
+    this.shadowRoot.innerHTML = `<style>${JC_BASE}
       .person{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;position:relative}
       .avatar{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
         background:var(--secondary-background-color,#39404f);font-weight:700;overflow:hidden}
@@ -221,12 +224,13 @@ class JarvisPersonCard extends HTMLElement {
       <span class="badge"><ha-icon icon="${home ? "mdi:home-variant" : "mdi:home-minus"}"></ha-icon></span>
       <div><b>${jcEsc(name)}</b><small>${jcEsc(label)}</small></div>
     </div></ha-card>`;
-    this.querySelector(".person").addEventListener("click", () => jcMoreInfo(this, c.entity));
+    this.shadowRoot.querySelector(".person").addEventListener("click", () => jcMoreInfo(this, c.entity));
   }
 }
 
 // ------------------------------------------------------------------ title
 class JarvisTitleCard extends HTMLElement {
+  constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.name && !config.title) throw new Error("name richiesto");
     this._config = config;
@@ -237,7 +241,7 @@ class JarvisTitleCard extends HTMLElement {
   getGridOptions(){ return {columns:12, min_columns:3, rows:"auto"}; }
   _render(){
     const c = this._config;
-    this.innerHTML = `<style>
+    this.shadowRoot.innerHTML = `<style>
       .t{margin:6px 0 0 18px;padding:6px;background:transparent}
       b{display:block;font-size:1.5rem;font-weight:700;color:var(--primary-text-color,#e8eaf0)}
       small{display:block;font-size:1rem;font-weight:700;opacity:.4;color:var(--primary-text-color,#e8eaf0)}
