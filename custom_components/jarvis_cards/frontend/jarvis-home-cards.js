@@ -359,13 +359,13 @@ class JarvisRoomCard extends HTMLElement {
     const c = this._config;
     const [rgb, fg] = jcColor(c.color);
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
-      ha-card{margin:5px;width:calc(100% - 10px);cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden}
+      ha-card{margin:5px;width:calc(100% - 10px);cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden;container-type:inline-size}
       .room{padding:16px 52px 16px 16px;height:100%;box-sizing:border-box;position:relative}
       b{display:block;font-size:18px;color:${fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2}
       .temp{color:${fg};font-size:14px;font-weight:700;opacity:.85;margin-top:2px;position:relative;z-index:2}
-      .big{position:absolute;left:-25%;bottom:-25%;width:82%;aspect-ratio:1/1;border-radius:50%;
+      .big{position:absolute;left:-31%;bottom:-37%;width:99%;aspect-ratio:1/1;border-radius:50%;
         display:grid;place-items:center;background:rgba(${rgb},.18);color:${fg}}
-      .big ha-icon{--mdc-icon-size:56px;transform:translate(18px,-18px)}
+      .big ha-icon{--mdc-icon-size:clamp(54px,36cqw,82px);transform:translate(43%,-51%)}
       .subs{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
       .sub{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;
         background:var(--secondary-background-color,#2c303c);color:var(--secondary-text-color,#9aa3b2);padding:0}
