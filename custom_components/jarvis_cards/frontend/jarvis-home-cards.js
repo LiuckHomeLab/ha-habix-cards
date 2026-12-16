@@ -58,7 +58,17 @@ class JarvisWelcomeCard extends HTMLElement {
   _greeting(){
     const h = new Date().getHours();
     const g = h < 12 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera";
-    return this._config.name ? `${g}, ${this._config.name}` : g;
+    return this._config.name ? `${g},<br>${jcEsc(this._config.name)}!` : g;
+  }
+  _dateChip(){
+    const d = new Date().toLocaleDateString("it-IT", {day:"numeric", month:"short"}).replace(".", "");
+    const cond = this._hass?.states[this._config.weather_entity]?.state;
+    const icons = {"sunny":"mdi:weather-sunny","clear-night":"mdi:weather-night","partlycloudy":"mdi:weather-partly-cloudy",
+      "cloudy":"mdi:weather-cloudy","rainy":"mdi:weather-rainy","pouring":"mdi:weather-pouring","snowy":"mdi:weather-snowy",
+      "snowy-rainy":"mdi:weather-snowy-rainy","fog":"mdi:weather-fog","hail":"mdi:weather-hail",
+      "lightning":"mdi:weather-lightning","lightning-rainy":"mdi:weather-lightning-rainy",
+      "windy":"mdi:weather-windy","windy-variant":"mdi:weather-windy-variant","exceptional":"mdi:weather-cloudy-alert"};
+    return `<span class="date"><ha-icon icon="${icons[cond] || "mdi:calendar"}"></ha-icon>${jcEsc(d)}</span>`;
   }
   _weather(){
     const s = this._hass?.states[this._config.weather_entity];
@@ -87,25 +97,34 @@ class JarvisWelcomeCard extends HTMLElement {
     const collapsed = c.collapse_entity && this._hass?.states[c.collapse_entity]?.state === "on";
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
       .wrap{padding:18px}
-      .hi{font-size:24px;font-weight:700;display:flex;align-items:center;gap:8px}
-      .hi .chev{margin-left:auto;cursor:pointer;color:var(--secondary-text-color);transition:.25s;background:none;border:0;padding:4px}
-      .hi .chev.closed{transform:rotate(-90deg)}
-      .weather{color:var(--secondary-text-color,#9aa3b2);margin:6px 0 16px}
-      .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-      .scene{border:0;cursor:pointer;border-radius:18px;padding:14px 8px;text-align:center;
-        background:var(--secondary-background-color,#262a35);color:var(--primary-text-color);
-        font:inherit;font-size:13px;font-weight:600}
-      .scene .ic{width:46px;height:46px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
-        background:rgba(var(--rgb),.18);color:var(--fg)}
-      .scene .ic ha-icon{--mdc-icon-size:26px}
-      .scene .nm{color:var(--fg);display:block;line-height:1.25;white-space:normal;overflow-wrap:break-word}
+      .top{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin-bottom:14px}
+      .chev{width:36px;height:36px;border-radius:50%;cursor:pointer;color:var(--secondary-text-color);
+        transition:.25s;background:var(--secondary-background-color,#262a35);border:0;padding:0;display:grid;place-items:center}
+      .chev ha-icon{--mdc-icon-size:20px}
+      .chev.closed{transform:rotate(-90deg)}
+      .date{justify-self:center;display:inline-flex;align-items:center;gap:6px;
+        background:var(--secondary-background-color,#262a35);border-radius:999px;padding:6px 14px;
+        font-size:13px;font-weight:600;color:var(--primary-text-color,#e8eaf0)}
+      .date ha-icon{--mdc-icon-size:18px;color:#ffc107}
+      .hi{font-size:28px;font-weight:800;line-height:1.15}
+      .weather{color:var(--secondary-text-color,#9aa3b2);margin:8px 0 18px}
+      .scene-label{font-size:15px;font-weight:700;margin-bottom:10px}
+      .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      .scene{border:0;cursor:pointer;background:transparent;color:var(--primary-text-color);
+        padding:0;text-align:center;font:inherit;font-size:12px;font-weight:600;min-width:0}
+      .scene .ic{width:56px;height:56px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
+        background:var(--fg);color:#fff}
+      .scene .ic ha-icon{--mdc-icon-size:28px}
+      .scene .nm{display:block;line-height:1.25;white-space:normal;overflow-wrap:break-word}
     </style>
     <ha-card><div class="wrap">
-      <div class="hi">${jcEsc(this._greeting())}
-        ${c.collapse_entity ? `<button class="chev ${collapsed ? "closed" : ""}" id="chev"><ha-icon icon="mdi:chevron-down"></ha-icon></button>` : ""}
+      <div class="top">
+        ${c.collapse_entity ? `<button class="chev ${collapsed ? "closed" : ""}" id="chev" aria-label="Mostra o nascondi scene"><ha-icon icon="mdi:chevron-up"></ha-icon></button>` : "<span></span>"}
+        ${this._dateChip()}<span></span>
       </div>
+      <div class="hi">${this._greeting()}</div>
       <div class="weather">${jcEsc(this._weather())}</div>
-      ${collapsed ? "" : `<div class="scenes">${(c.buttons || []).map((b) => this._button(b)).join("")}</div>`}
+      ${collapsed ? "" : `<div class="scene-label">Scene</div><div class="scenes">${(c.buttons || []).map((b) => this._button(b)).join("")}</div>`}
     </div></ha-card>`;
     this.shadowRoot.querySelector("#chev")?.addEventListener("click", () =>
       this._hass?.callService("input_boolean", "toggle", {entity_id: c.collapse_entity}));
@@ -150,31 +169,25 @@ class JarvisRoomCard extends HTMLElement {
     if(!this._config) return;
     const c = this._config;
     const [rgb, fg] = jcColor(c.color);
-    const unavailable = c.entity && this._hass && (!this._hass.states[c.entity] || this._hass.states[c.entity].state === "unavailable");
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
-      ha-card{margin:5px;cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px}
-      .room{padding:16px;height:100%;box-sizing:border-box;display:flex;flex-direction:column}
-      .ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;
-        background:rgba(${rgb},.18);color:${fg}}
-      .ic ha-icon{--mdc-icon-size:26px}
-      .spacer{flex:1}
-      b{display:block;font-size:18px;color:${fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .temp{color:var(--secondary-text-color,#9aa3b2);font-size:14px;font-weight:700;opacity:.75;margin-top:2px}
-      .subs{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+      ha-card{margin:5px;cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden}
+      .room{padding:16px 52px 16px 16px;height:100%;box-sizing:border-box;position:relative}
+      b{display:block;font-size:18px;color:${fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2}
+      .temp{color:${fg};font-size:14px;font-weight:700;opacity:.85;margin-top:2px;position:relative;z-index:2}
+      .big{position:absolute;left:-25%;bottom:-25%;width:82%;aspect-ratio:1/1;border-radius:50%;
+        display:grid;place-items:center;background:rgba(${rgb},.18);color:${fg}}
+      .big ha-icon{--mdc-icon-size:56px;transform:translate(18px,-18px)}
+      .subs{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
       .sub{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;
         background:var(--secondary-background-color,#2c303c);color:var(--secondary-text-color,#9aa3b2);padding:0}
       .sub ha-icon{--mdc-icon-size:17px}
       .sub.on{background:rgba(var(--rgb),.22);color:var(--fg)}
-      .dot{position:absolute;top:14px;right:14px;width:14px;height:14px;border-radius:50%;
-        background:#f44336;border:2px solid var(--card-background-color,#1c1f27)}
     </style>
     <ha-card><div class="room">
-      ${unavailable ? '<span class="dot"></span>' : ""}
-      <div class="ic"><ha-icon icon="${jcEsc(c.icon || "mdi:sofa-single")}"></ha-icon></div>
-      <div class="spacer"></div>
       <b>${jcEsc(c.name)}</b>
       <div class="temp">${jcEsc(this._label())}</div>
       <div class="subs">${(c.sub_entities || []).map((s) => this._sub(s)).join("")}</div>
+      <div class="big"><ha-icon icon="${jcEsc(c.icon || "mdi:sofa-single")}"></ha-icon></div>
     </div></ha-card>`;
     this.shadowRoot.querySelector("ha-card").addEventListener("click", () => {
       const action = c.tap_action || (c.navigation_path ? {action:"navigate", navigation_path:c.navigation_path} : null);
@@ -242,8 +255,8 @@ class JarvisTitleCard extends HTMLElement {
   _render(){
     const c = this._config;
     this.shadowRoot.innerHTML = `<style>
-      .t{margin:6px 0 0 18px;padding:6px;background:transparent}
-      b{display:block;font-size:1.5rem;font-weight:700;color:var(--primary-text-color,#e8eaf0)}
+      .t{margin:18px 0 10px 5px;padding:0;background:transparent}
+      b{display:block;font-size:22px;font-weight:800;color:#fff}
       small{display:block;font-size:1rem;font-weight:700;opacity:.4;color:var(--primary-text-color,#e8eaf0)}
     </style>
     <div class="t"><b>${jcEsc(c.name || c.title)}</b>${c.subtitle || c.label ? `<small>${jcEsc(c.subtitle || c.label)}</small>` : ""}</div>`;

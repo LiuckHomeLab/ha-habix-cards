@@ -29,7 +29,7 @@ Riassunto alternativo: `summary_entities: [...]` conta le entità accese, oppure
 
 ## Card Home
 
-Replica dello stile Lovelace Minimalist della Home, senza button-card né template ULM.
+Replica fedele dello stile Lovelace Minimalist della Home, senza button-card né template ULM: welcome con chip data e pulsanti Scene tondi, room con grande cerchio tinto tagliato in basso a sinistra e sotto-entità verticali in alto a destra, titoli bianchi.
 
 - `custom:jarvis-welcome-card` — saluto per fascia oraria, meteo e 3 pulsanti di stato (`buttons` con `state_entity`/`state_map` per icona, nome e colore in base allo stato; `collapse_entity` opzionale per nascondere i pulsanti).
 - `custom:jarvis-room-card` — stanza con icona colorata (`color`: red/yellow/blue/purple/green/pink/grey), temperatura dall'entità clima/meteo, sotto-entità toccabili (`sub_entities`, tap = toggle), tap = navigazione (`navigation_path` o `tap_action`).
