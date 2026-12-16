@@ -181,8 +181,20 @@ class JarvisWelcomeCard extends HTMLElement {
     return `${cond}${temp != null ? " · " + jcNum(temp) + " °C" : ""}`;
   }
   _button(b){
-    const st = b.state_entity ? this._hass?.states[b.state_entity]?.state : undefined;
-    const over = (st && b.state_map && b.state_map[st]) || {};
+    const stateObj = b.state_entity ? this._hass?.states[b.state_entity] : undefined;
+    const st = stateObj?.state;
+    let over = (st && b.state_map && b.state_map[st]) || {};
+    // Fallback nativo per le cover (es. Basculante): anche senza state_map
+    // in configurazione, aperta = rossa + garage-open, chiusa = verde.
+    if(!Object.keys(over).length && b.state_entity?.startsWith("cover.")){
+      const isClosed = stateObj?.attributes?.is_closed;
+      if(st === "open" || st === "opening" || isClosed === false)
+        over = {name:`${b.name || "Basculante"}\\n${st === "opening" ? "in apertura" : "aperta"}`,
+          icon:"mdi:garage-open", color:"red"};
+      else if(st === "closed" || st === "closing" || isClosed === true)
+        over = {name:`${b.name || "Basculante"}\\n${st === "closing" ? "in chiusura" : "chiusa"}`,
+          icon:"mdi:garage", color: st === "closing" ? "orange" : "green"};
+    }
     const name = over.name || b.name || "";
     const icon = over.icon || b.icon || "mdi:gesture-tap-button";
     const [rgb, fg] = jcColor(over.color || b.color);
