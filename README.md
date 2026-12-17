@@ -39,6 +39,26 @@ Replica fedele dello stile Lovelace Minimalist della Home, senza button-card né
 - `custom:jarvis-status-card` — icona, titolo, sottotitolo e pill di stato parlante; `state_map` per stato con `name`/`label`/`subtitle`/`icon`/`color`/`tone` (ok/alarm/warn/neutral), tap = more-info o `tap_action`. Varianti: `display: value` per valore grande con unità e `decimals`; `layout: vertical` per pulsante azione; `entities: [...]` per stato aggregato `all_active`/`mixed`/`all_inactive`. Nei nomi, nelle etichette e nei sottotitoli sono supportati i segnaposto `{state}`, `{value}`, `{unit}`, `{attribute:nome}`, `{last_changed_time}`.
 - `custom:jarvis-chips-card` — chip parlanti con icona, nome e stato/valore; `alignment: start|center|end`, ogni chip con `entity`/`name`/`icon`/`color`/`state_map`/`tap_action`. In `state_map`, `label` sostituisce l’intero testo della chip.
 - `custom:jarvis-tabs-card` — tab a pillola segmentata (attivo pieno, icona + conteggio automatico dalle card contenute o `badge`), tab attiva ricordata per dispositivo (`id`). Ogni tab: `label`, `icon`, `card` (o `cards`).
+- `custom:jarvis-grid-card` — contenitore responsive dichiarativo per sostituire Layout Card: `columns`/`column_template`/`min_column_width`, varianti `tablet_*` e `mobile_*`, `areas` nominate, `gap`, breakpoint e `align_items`. Le card figlie possono usare `grid_area` oppure il già presente `view_layout: {"grid-area": nome}`. Niente CSS libero nelle plance.
+
+```yaml
+type: custom:jarvis-grid-card
+columns: 4
+mobile_columns: 2
+gap: 10
+cards:
+  - type: custom:jarvis-status-card
+    # …
+
+# Telecamere auto-fill
+type: custom:jarvis-grid-card
+min_column_width: 320
+mobile_columns: 1
+cards:
+  - type: custom:jarvis-camera-card
+    # …
+```
+
 - `custom:jarvis-light-card` — tile luce compatta: tocco = on/off; se la luce prevede colori (`supported_color_modes` hs/rgb), pressione lunga apre la modale con luminosità, temperatura bianco, preset Notte/Calda/Neutra/Fredda, ruota colori (tocco/trascinamento) e colori rapidi. Senza colori resta compatta solo on/off, nessuna modale. Config: `entity`, `name`/`icon` opzionali.
 - `custom:jarvis-title-card` — titolo di sezione trasparente, sottotitolo opzionale.
 

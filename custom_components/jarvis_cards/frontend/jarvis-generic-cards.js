@@ -484,6 +484,146 @@ class JarvisTabsCard extends HTMLElement{
 }
 
 
+// ------------------------------------------------------------------ grid
+// Contenitore responsive dichiarativo, sostituto di Layout Card.
+// Config: {cards, columns|column_template|min_column_width, tablet_columns,
+// mobile_columns, areas, tablet_areas, mobile_areas, gap, breakpoint,
+// tablet_breakpoint, align_items}. Le card figlie possono dichiarare
+// grid_area oppure view_layout: {"grid-area": nome, "grid-column": valore}.
+function jgGridNumber(value,fallback,min=0){
+ const n=Number(value);
+ return Number.isFinite(n)&&n>=min?n:fallback;
+}
+function jgGridTemplate(value){
+ if(typeof value!=="string")return"";
+ const template=value.trim();
+ // Solo template di colonne: niente dichiarazioni CSS libere nelle plance.
+ return /^[a-zA-Z0-9\s%.,()/_-]+$/.test(template)&&!/(url|expression|var)\s*\(/i.test(template)?template:"";
+}
+function jgGridAreas(value){
+ const rows=Array.isArray(value)?value:String(value||"").split(/\r?\n/);
+ const clean=rows.map(row=>String(row).replace(/["']/g,"").trim()).filter(Boolean)
+  .filter(row=>/^[a-zA-Z0-9_.\-\s]+$/.test(row));
+ return clean.length?clean.map(row=>`"${row.replace(/\s+/g," ")}"`).join(" "):"";
+}
+function jgGridGap(value,fallback){
+ if(value===undefined||value===null||value==="")return fallback;
+ if(typeof value==="number"&&Number.isFinite(value)&&value>=0)return`${value}px`;
+ const gap=String(value).trim();
+ return /^\d+(?:\.\d+)?(?:px|rem|em|%)$/.test(gap)?gap:fallback;
+}
+class JarvisGridCard extends HTMLElement{
+ constructor(){super();this.attachShadow({mode:"open"});this._cards=[];this._buildToken=0;}
+ setConfig(config){
+  if(!Array.isArray(config.cards))throw new Error("cards richiesto");
+  this._config=config;
+  this._renderShell();
+  this._setupMediaQueries();
+  this._buildCards();
+ }
+ set hass(hass){
+  this._hass=hass;
+  this._cards.forEach(card=>{card.hass=hass;});
+ }
+ getCardSize(){
+  const columns=Math.max(1,Math.round(jgGridNumber(this._config?.columns,1,1)));
+  return Math.max(1,Math.ceil((this._config?.cards?.length||1)/columns)*3);
+ }
+ getGridOptions(){return{columns:12,min_columns:4,rows:"auto"};}
+ _mode(){
+  if(this._mobileMql?.matches)return"mobile";
+  if(this._tabletMql?.matches&&(this._config.tablet_columns||this._config.tablet_column_template||this._config.tablet_areas))return"tablet";
+  return"desktop";
+ }
+ _columnsTemplate(mode){
+  const c=this._config;
+  const prefix=mode==="desktop"?"":mode+"_";
+  const template=jgGridTemplate(c[prefix+"column_template"]);
+  if(template)return template;
+  const columns=c[prefix+"columns"];
+  if(columns!==undefined&&columns!==null&&columns!=="")
+   return`repeat(${Math.max(1,Math.round(jgGridNumber(columns,1,1)))},minmax(0,1fr))`;
+  const areas=this._areas(mode);
+  if(areas){
+   const firstRow=areas.match(/"([^"]+)"/)?.[1]||"";
+   const count=firstRow.split(/\s+/).filter(Boolean).length;
+   if(count)return`repeat(${count},minmax(0,1fr))`;
+  }
+  if(mode!=="desktop")return this._columnsTemplate("desktop");
+  const minWidth=jgGridNumber(c.min_column_width,0,0);
+  if(minWidth>0)return`repeat(auto-fill,minmax(min(${minWidth}px,100%),1fr))`;
+  return"minmax(0,1fr)";
+ }
+ _areas(mode){
+  const c=this._config;
+  if(mode==="mobile")return jgGridAreas(c.mobile_areas)||jgGridAreas(c.areas);
+  if(mode==="tablet")return jgGridAreas(c.tablet_areas)||jgGridAreas(c.areas);
+  return jgGridAreas(c.areas);
+ }
+ _gap(mode){
+  const c=this._config;
+  const fallback=jgGridGap(c.gap,"10px");
+  if(mode==="mobile")return jgGridGap(c.mobile_gap,fallback);
+  if(mode==="tablet")return jgGridGap(c.tablet_gap,fallback);
+  return fallback;
+ }
+ _applyLayout(){
+  const grid=this.shadowRoot.querySelector(".grid");
+  if(!grid||!this._config)return;
+  const mode=this._mode();
+  grid.style.gridTemplateColumns=this._columnsTemplate(mode);
+  grid.style.gridTemplateAreas=this._areas(mode);
+  grid.style.gap=this._gap(mode);
+  grid.style.alignItems=["start","center","end","stretch"].includes(this._config.align_items)?this._config.align_items:"stretch";
+ }
+ _setupMediaQueries(){
+  this._teardownMediaQueries();
+  const breakpoint=jgGridNumber(this._config.breakpoint,800,1);
+  const tabletBreakpoint=jgGridNumber(this._config.tablet_breakpoint,1500,breakpoint+1);
+  this._mobileMql=window.matchMedia(`(max-width: ${breakpoint}px)`);
+  this._tabletMql=window.matchMedia(`(min-width: ${breakpoint+1}px) and (max-width: ${tabletBreakpoint}px)`);
+  this._mediaListener=()=>this._applyLayout();
+  this._mobileMql.addEventListener("change",this._mediaListener);
+  this._tabletMql.addEventListener("change",this._mediaListener);
+  this._applyLayout();
+ }
+ _teardownMediaQueries(){
+  if(this._mediaListener){
+   this._mobileMql?.removeEventListener("change",this._mediaListener);
+   this._tabletMql?.removeEventListener("change",this._mediaListener);
+  }
+  this._mobileMql=null;this._tabletMql=null;this._mediaListener=null;
+ }
+ async _buildCards(){
+  const token=++this._buildToken;
+  const helpers=await window.loadCardHelpers();
+  if(token!==this._buildToken)return;
+  const grid=this.shadowRoot.querySelector(".grid");
+  if(!grid)return;
+  this._cards=(this._config.cards||[]).map(cfg=>{
+   const card=helpers.createCardElement(cfg);
+   const area=cfg.grid_area||cfg.view_layout?.["grid-area"]||cfg.view_layout?.grid_area;
+   const column=cfg.grid_column||cfg.view_layout?.["grid-column"]||cfg.view_layout?.grid_column;
+   if(typeof area==="string"&&/^[a-zA-Z0-9_-]+$/.test(area))card.style.gridArea=area;
+   if(typeof column==="string"&&/^[a-zA-Z0-9\s/_-]+$/.test(column))card.style.gridColumn=column;
+   card.style.minWidth="0";
+   card.hass=this._hass;
+   return card;
+  });
+  grid.replaceChildren(...this._cards);
+  this._applyLayout();
+ }
+ _renderShell(){
+  this.shadowRoot.innerHTML=`<style>
+   :host{display:block;width:100%;min-width:0;box-sizing:border-box;background:transparent}
+   .grid{display:grid;width:100%;min-width:0;box-sizing:border-box}
+   .grid>*{min-width:0}
+  </style><div class="grid"></div>`;
+ }
+ connectedCallback(){if(this._config){this._setupMediaQueries();}}
+ disconnectedCallback(){this._teardownMediaQueries();}
+}
+
 // ------------------------------------------------------------------ light
 // Tile compatta: tocco = on/off. Se la luce prevede colori, pressione lunga
 // apre modale con luminosita, temperatura, preset, ruota colori e rapidi.
@@ -728,6 +868,7 @@ try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvi
 try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
 try{ if(!customElements.get("jarvis-chips-card")) customElements.define("jarvis-chips-card",JarvisChipsCard); }catch(e){}
 try{ if(!customElements.get("jarvis-tabs-card")) customElements.define("jarvis-tabs-card",JarvisTabsCard); }catch(e){}
+try{ if(!customElements.get("jarvis-grid-card")) customElements.define("jarvis-grid-card",JarvisGridCard); }catch(e){}
 try{ if(!customElements.get("jarvis-light-card")) customElements.define("jarvis-light-card",JarvisLightCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
@@ -736,5 +877,6 @@ window.customCards.push(
  {type:"jarvis-status-card",name:"Jarvis Status",description:"Stato parlante, valore grande, aggregato o azione verticale"},
  {type:"jarvis-chips-card",name:"Jarvis Chips",description:"Chip parlanti con stato e valore"},
  {type:"jarvis-tabs-card",name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
+ {type:"jarvis-grid-card",name:"Jarvis Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
  {type:"jarvis-light-card",name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
 );
