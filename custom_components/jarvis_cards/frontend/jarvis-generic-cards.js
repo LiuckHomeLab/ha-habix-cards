@@ -393,7 +393,7 @@ class JarvisLightCard extends HTMLElement{
  }
  _call(data){this._hass?.callService("light","turn_on",{entity_id:this._config.entity,...data});}
  _callSoon(data){clearTimeout(this._sendTimer);this._sendTimer=setTimeout(()=>this._call(data),140);}
- _toggle(){this._hass?.callService("light","toggle",{entity_id:this._config.entity});}
+ _toggle(){const d=this._config.entity.split(".")[0];this._hass?.callService(d==="switch"?"switch":"light","toggle",{entity_id:this._config.entity});}
  _build(){
   const c=this._config;
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
