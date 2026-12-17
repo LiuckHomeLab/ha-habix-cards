@@ -1,5 +1,5 @@
 // Jarvis Cards — camera / preset chips / status
-const JG_COLORS={red:["244,67,54","#ef5350"],green:["76,175,80","#66bb6a"],orange:["255,152,0","#ffa726"],amber:["255,179,64","#ffb340"],blue:["33,150,243","#42a5f5"],purple:["156,39,176","#ba68c8"],grey:["158,158,158","#bdbdbd"],gray:["158,158,158","#bdbdbd"],yellow:["255,193,7","#ffc107"]};
+const JG_COLORS={red:["244,67,54","#ef5350"],green:["76,175,80","#66bb6a"],orange:["255,152,0","#ffa726"],amber:["255,179,64","#ffb340"],blue:["33,150,243","#42a5f5"],purple:["156,39,176","#ba68c8"],grey:["158,158,158","#bdbdbd"],gray:["158,158,158","#bdbdbd"],yellow:["255,193,7","#ffc107"],deep_orange:["255,87,34","#ff7043"],"deep-orange":["255,87,34","#ff7043"],teal:["0,150,136","#4db6ac"],pink:["233,30,99","#f06292"]};
 const jgColor=n=>JG_COLORS[n]||JG_COLORS.grey;
 const jgEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const JG_BASE=`:host{display:block;width:100%;min-width:0;box-sizing:border-box}
@@ -202,60 +202,186 @@ class JarvisPresetChips extends HTMLElement{
 
 // ------------------------------------------------------------------ status
 const JG_STATE_IT={on:"Acceso",off:"Spento",open:"Aperto",closed:"Chiuso",locked:"Bloccato",unlocked:"Sbloccato",
- armed_away:"Armato",armed_home:"Armato in casa",disarmed:"Disarmato",triggered:"Allarme",
+ armed_away:"Armato",armed_home:"Armato in casa",armed_night:"Armato notte",disarmed:"Disarmato",triggered:"Allarme",
  home:"Casa",not_home:"Fuori casa",unavailable:"Non disponibile",unknown:"Sconosciuto",
  heat:"Riscaldamento",cool:"Raffrescamento",idle:"In attesa",playing:"In riproduzione",paused:"In pausa"};
 function jgDefaultTone(state){
- if(["on","open","unlocked","triggered"].includes(state))return"warn";
- if(["off","closed","locked","disarmed"].includes(state))return"ok";
+ if(["on","open","unlocked","triggered","all_active","mixed"].includes(state))return"warn";
+ if(["off","closed","locked","disarmed","all_inactive"].includes(state))return"ok";
  if(["unavailable","unknown"].includes(state))return"alarm";
  return"neutral";
 }
+const JG_TONES={ok:["52,199,89","#5ee08a"],alarm:["255,69,58","#ff7a6e"],warn:["255,179,64","#ffb340"],
+ neutral:["158,158,158","#c9c9cd"],purple:["191,90,242","#d8a7f5"],blue:["66,165,245","#90caf9"],
+ orange:["255,122,26","#ffa25e"],green:["52,199,89","#5ee08a"],red:["255,69,58","#ff7a6e"],grey:["158,158,158","#c9c9cd"]};
+function jgToneColor(tone,color){
+ if(color)return jgColor(color);
+ return JG_TONES[tone]||JG_TONES.neutral;
+}
+function jgFormatValue(raw,config={},stateObj){
+ if(raw===undefined||raw===null||raw===""||raw==="unknown"||raw==="unavailable")return"—";
+ const n=Number(raw);
+ if(!Number.isFinite(n))return JG_STATE_IT[raw]||String(raw);
+ const decimals=config.decimals!==undefined?Number(config.decimals):
+  (Number.isInteger(n)?0:1);
+ return n.toLocaleString("it-IT",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+}
+function jgExpandText(text,stateObj,config={}){
+ if(text===undefined||text===null)return"";
+ return String(text).replace(/\{([^}]+)\}/g,(_,key)=>{
+  key=key.trim();
+  if(key==="state")return JG_STATE_IT[stateObj?.state]||stateObj?.state||"—";
+  if(key==="value")return jgFormatValue(stateObj?.state,config,stateObj);
+  if(key==="unit")return config.unit||stateObj?.attributes?.unit_of_measurement||"";
+  if(key==="name")return config.name||stateObj?.attributes?.friendly_name||"";
+  if(key==="last_changed_time"){
+   if(!stateObj?.last_changed)return"—";
+   return new Date(stateObj.last_changed).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+  }
+  if(key==="last_changed")return stateObj?.last_changed?jgAgo(stateObj.last_changed):"—";
+  if(key.startsWith("attribute:")){
+   const v=stateObj?.attributes?.[key.slice(10)];
+   if(Array.isArray(v))return v.join(config.join||", ");
+   return v===undefined||v===null?"":String(v);
+  }
+  return "";
+ }).replace(/\s+/g," ").trim();
+}
+function jgAggregateState(hass,entities){
+ const states=(entities||[]).map(id=>hass?.states[id]?.state).filter(Boolean);
+ if(!states.length)return"unknown";
+ const inactive=new Set(["off","closed","locked","disarmed","idle","not_home"]);
+ const active=states.filter(st=>!inactive.has(st)&&!["unavailable","unknown"].includes(st)).length;
+ if(active===states.length)return"all_active";
+ if(active===0)return"all_inactive";
+ return"mixed";
+}
 class JarvisStatusCard extends HTMLElement{
  constructor(){super();this.attachShadow({mode:"open"});}
- setConfig(config){if(!config.entity&&!config.name)throw new Error("entity o name richiesto");this._config=config;this._render();}
+ setConfig(config){
+  if(!config.entity&&!config.entities&&!config.name)throw new Error("entity, entities o name richiesto");
+  this._config=config;this._render();
+ }
  set hass(hass){this._hass=hass;this._render();}
- getCardSize(){return 1;}
+ getCardSize(){return this._config?.layout==="vertical"?2:1;}
  getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
  _render(){
   if(!this._config)return;const c=this._config;
   const s=c.entity?this._hass?.states[c.entity]:undefined;
-  const state=s?.state??"";
+  const state=Array.isArray(c.entities)?jgAggregateState(this._hass,c.entities):(s?.state??"");
   const over=(c.state_map&&c.state_map[state])||{};
-  const name=c.name||s?.attributes.friendly_name||c.entity;
+  const name=over.name||over.title||c.name||s?.attributes.friendly_name||c.entity||"";
   const label=over.label||c.label||JG_STATE_IT[state]||state||"—";
   let subtitle=over.subtitle||c.subtitle||"";
+  if(!subtitle&&c.subtitle_attribute){
+   const v=s?.attributes?.[c.subtitle_attribute];
+   subtitle=Array.isArray(v)?v.join(c.join||", "):(v??"");
+   if(subtitle&&c.subtitle_prefix)subtitle=c.subtitle_prefix+subtitle;
+   if(subtitle&&c.subtitle_suffix)subtitle+=c.subtitle_suffix;
+  }
   if(!subtitle&&s?.attributes.allarmi_descrizione)
    subtitle=[].concat(s.attributes.allarmi_descrizione).join(", ");
+  subtitle=jgExpandText(subtitle,s,c);
   const icon=over.icon||c.icon||s?.attributes.icon||"mdi:information-outline";
   const tone=over.tone||c.tone||jgDefaultTone(state);
-  const tones={ok:["52,199,89","#5ee08a"],alarm:["255,69,58","#ff7a6e"],warn:["255,179,64","#ffb340"],
-   neutral:["158,158,158","#c9c9cd"],purple:["191,90,242","#d8a7f5"],blue:["66,165,245","#90caf9"]};
-  const[rgb,fg]=over.color?jgColor(over.color):(tones[tone]||tones.neutral);
+  const[rgb,fg]=jgToneColor(tone,over.color||over.icon_color||c.color||c.icon_color);
+  const vertical=c.layout==="vertical";
+  const showValue=c.display==="value"||c.value===true;
+  const unit=c.unit||s?.attributes?.unit_of_measurement||"";
+  const value=jgFormatValue(s?.state,c,s);
+  const hidePill=c.hide_pill||showValue;
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
    :host{container-type:inline-size}
-   ha-card{cursor:pointer;${tone==="alarm"?`border:1px solid rgba(${rgb},.45)`:""}}
-   .status{display:flex;align-items:center;gap:14px;padding:16px;box-sizing:border-box;max-width:100%;min-width:0}
+   ha-card{cursor:pointer;${vertical?"border-radius:20px;":""}${tone==="alarm"?`border:1px solid rgba(${rgb},.45)`:""}}
+   .status{display:flex;align-items:center;gap:14px;padding:16px;box-sizing:border-box;max-width:100%;min-width:0;height:100%}
+   .status.vertical{flex-direction:column;justify-content:center;text-align:center;gap:9px;padding:20px 14px}
    .ico{width:46px;height:46px;border-radius:50%;background:rgba(${rgb},.16);color:${fg};display:grid;place-items:center;flex:none}
+   .vertical .ico{width:56px;height:56px}.vertical .ico ha-icon{--mdc-icon-size:29px}
    .ico ha-icon{--mdc-icon-size:24px}
-   .t{flex:1;min-width:0}.t b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .t{flex:1;min-width:0}.vertical .t{flex:none}
+   .t b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .vertical .t b{white-space:normal}
    .t span{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+   .value{font-size:27px;font-weight:800;line-height:1.1;color:var(--primary-text-color,#e8eaf0)}
+   .value small{font-size:13px;color:var(--secondary-text-color,#9aa3b2);font-weight:600;margin-left:3px}
    .pill{font-size:11px;font-weight:800;letter-spacing:.05em;padding:5px 11px;border-radius:99px;flex:none;
     background:rgba(${rgb},.16);color:${fg};text-transform:uppercase}
    @container(max-width:320px){
-    .status{gap:10px;padding:12px;flex-wrap:wrap;row-gap:8px}
-    .ico{width:38px;height:38px}.ico ha-icon{--mdc-icon-size:20px}
-    .t{flex:1 1 calc(100% - 48px)}
-    .t b{font-size:15px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+    .status:not(.vertical){gap:10px;padding:12px;flex-wrap:wrap;row-gap:8px}
+    .status:not(.vertical) .ico{width:38px;height:38px}.status:not(.vertical) .ico ha-icon{--mdc-icon-size:20px}
+    .status:not(.vertical) .t{flex:1 1 calc(100% - 48px)}
+    .status:not(.vertical) .t b{font-size:15px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
     .pill{font-size:10px;padding:4px 8px;margin-left:48px}
    }
-  </style><ha-card><div class="status">
+  </style><ha-card><div class="status ${vertical?"vertical":""}">
    <span class="ico"><ha-icon icon="${jgEsc(icon)}"></ha-icon></span>
-   <div class="t"><b>${jgEsc(name)}</b>${subtitle?`<span>${jgEsc(subtitle)}</span>`:""}</div>
-   <span class="pill">${jgEsc(label)}</span>
+   <div class="t">
+    ${showValue?`<div class="value">${jgEsc(value)}${unit?`<small>${jgEsc(unit)}</small>`:""}</div><span>${jgEsc(name)}</span>`
+      :`<b>${jgEsc(name)}</b>${subtitle?`<span>${jgEsc(subtitle)}</span>`:""}`}
+   </div>
+   ${hidePill?"":`<span class="pill">${jgEsc(label)}</span>`}
   </div></ha-card>`;
   this.shadowRoot.querySelector("ha-card").addEventListener("click",()=>
    jgAction(this,this._hass,c.tap_action||{action:"more-info"},c.entity));
+ }
+}
+
+// ------------------------------------------------------------------ chips
+// Chip parlanti: icona, nome e stato/valore; state_map per etichetta completa.
+// Config: {alignment:center|start|end, chips:[{entity,name,icon,color,
+//  state_map:{on:{label,icon,color}}, tap_action, decimals, unit}]}
+class JarvisChipsCard extends HTMLElement{
+ constructor(){super();this.attachShadow({mode:"open"});}
+ setConfig(config){
+  if(!Array.isArray(config.chips)||!config.chips.length)throw new Error("chips richiesto");
+  this._config=config;this._render();
+ }
+ set hass(hass){this._hass=hass;this._render();}
+ getCardSize(){return 1;}
+ getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
+ _chip(chip,i){
+  const s=chip.entity?this._hass?.states[chip.entity]:undefined;
+  const state=s?.state??"";
+  const over=(chip.state_map&&chip.state_map[state])||{};
+  const name=over.name||chip.name||s?.attributes?.friendly_name||chip.entity||"";
+  const icon=over.icon||chip.icon||s?.attributes?.icon||"mdi:information-outline";
+  const tone=over.tone||chip.tone||jgDefaultTone(state);
+  const[rgb,fg]=jgToneColor(tone,over.color||over.icon_color||chip.color||chip.icon_color);
+  let main="",detail="";
+  if(over.label||chip.label){
+   main=jgExpandText(over.label||chip.label,s,chip);
+  }else{
+   main=name;
+   if(chip.show_state!==false){
+    const unit=chip.unit||s?.attributes?.unit_of_measurement||"";
+    const numeric=Number.isFinite(Number(state))&&state!=="";
+    detail=numeric?jgFormatValue(state,chip,s)+(unit?" "+unit:"")
+      :(JG_STATE_IT[state]||state||"—");
+    detail=jgExpandText(detail,s,chip);
+   }
+  }
+  return`<button class="chip" data-i="${i}" style="--chip-rgb:${rgb};--chip-fg:${fg}">
+   <ha-icon icon="${jgEsc(icon)}"></ha-icon><span>${jgEsc(main)}</span>
+   ${detail?`<small>${jgEsc(detail)}</small>`:""}</button>`;
+ }
+ _render(){
+  if(!this._config)return;const c=this._config;
+  const align=["start","center","end"].includes(c.alignment)?c.alignment:"center";
+  this.shadowRoot.innerHTML=`<style>${JG_BASE}
+   ha-card{background:transparent;box-shadow:none;border:0;overflow:visible}
+   .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:${align};align-items:center;padding:2px}
+   .chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;background:var(--ha-card-background,var(--card-background-color,#1c1f26));
+    border:1px solid var(--divider-color,#2a2e38);border-radius:99px;padding:8px 14px;
+    color:var(--primary-text-color,#e8eaed);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;min-width:0}
+   .chip ha-icon{--mdc-icon-size:17px;color:var(--chip-fg);flex:none}
+   .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .chip small{color:var(--secondary-text-color,#9aa3b2);font-weight:500;white-space:nowrap}
+   .chip:active{transform:scale(.98)}
+  </style><ha-card><div class="chips">${c.chips.map((chip,i)=>this._chip(chip,i)).join("")}</div></ha-card>`;
+  this.shadowRoot.querySelectorAll(".chip").forEach(el=>el.addEventListener("click",()=>{
+   const chip=c.chips[Number(el.dataset.i)];
+   jgAction(this,this._hass,chip.tap_action||{action:"more-info"},chip.entity);
+  }));
  }
 }
 
@@ -584,13 +710,15 @@ class JarvisLightCard extends HTMLElement{
 try{ if(!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card",JarvisCameraCard); }catch(e){}
 try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips",JarvisPresetChips); }catch(e){}
 try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
+try{ if(!customElements.get("jarvis-chips-card")) customElements.define("jarvis-chips-card",JarvisChipsCard); }catch(e){}
 try{ if(!customElements.get("jarvis-tabs-card")) customElements.define("jarvis-tabs-card",JarvisTabsCard); }catch(e){}
 try{ if(!customElements.get("jarvis-light-card")) customElements.define("jarvis-light-card",JarvisLightCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
  {type:"jarvis-camera-card",name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
  {type:"jarvis-preset-chips",name:"Jarvis Preset Chips",description:"Preset a icona per select e climate"},
- {type:"jarvis-status-card",name:"Jarvis Status",description:"Stato parlante con pill colorata"},
+ {type:"jarvis-status-card",name:"Jarvis Status",description:"Stato parlante, valore grande, aggregato o azione verticale"},
+ {type:"jarvis-chips-card",name:"Jarvis Chips",description:"Chip parlanti con stato e valore"},
  {type:"jarvis-tabs-card",name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
  {type:"jarvis-light-card",name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
 );
