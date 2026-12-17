@@ -341,14 +341,255 @@ class JarvisTabsCard extends HTMLElement{
  }
 }
 
+
+// ------------------------------------------------------------------ light
+// Tile compatta: tocco = on/off. Se la luce prevede colori, pressione lunga
+// apre modale con luminosita, temperatura, preset, ruota colori e rapidi.
+// Senza colori resta compatta solo on/off, nessuna modale.
+// Config: {entity, name?, icon?}
+const JL_PALETTE=["#ff7a00","#ff3b30","#ff6ec7","#af52de","#0a84ff","#64d2ff","#30d158","#ffd60a"];
+function jlHsvHex(h,s){const c=s,x=c*(1-Math.abs((h/60)%2-1)),m=1-c;let r=0,g=0,b=0;
+ if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
+ return"#"+[r,g,b].map(n=>Math.round((n+m)*255).toString(16).padStart(2,"0")).join("");}
+function jlHexHs(hex){const n=parseInt(hex.slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
+ const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+ if(d){if(mx===r)h=60*(((g-b)/d)%6);else if(mx===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4);}
+ return[(h+360)%360,mx?d/mx*100:0];}
+function jlTempColor(k){return k<3400?"#ffb46b":k<5000?"#ffe7c4":"#dbeafe";}
+class JarvisLightCard extends HTMLElement{
+ constructor(){super();this.attachShadow({mode:"open"});this._modalOpen=false;this._interacting=false;this._sendTimer=null;}
+ setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._build();this._sync();}
+ set hass(hass){this._hass=hass;if(!this._interacting)this._sync();}
+ getCardSize(){return 2;}
+ getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
+ _state(){return this._hass?.states[this._config.entity];}
+ _modes(){return this._state()?.attributes?.supported_color_modes||[];}
+ _isColor(){return this._modes().some(m=>["hs","rgb","rgbw","rgbww","xy"].includes(m));}
+ _hasTemp(){return this._modes().includes("color_temp");}
+ _pct(){const b=this._state()?.attributes?.brightness;return b==null?100:Math.max(1,Math.round(b/255*100));}
+ _color(){
+  const a=this._state()?.attributes||{};
+  if(this._state()?.state!=="on")return"#2a2a2c";
+  if(a.color_mode==="color_temp"&&a.color_temp_kelvin)return jlTempColor(a.color_temp_kelvin);
+  if(Array.isArray(a.rgb_color))return"#"+a.rgb_color.map(n=>Math.round(n).toString(16).padStart(2,"0")).join("");
+  if(Array.isArray(a.hs_color))return jlHsvHex(a.hs_color[0],a.hs_color[1]/100);
+  return"#ffb46b";
+ }
+ _label(){
+  const s=this._state();if(!s||["unavailable","unknown"].includes(s.state))return"Non disponibile";
+  if(s.state!=="on")return"Spenta";
+  const a=s.attributes||{},pct=this._pct();
+  if(a.color_mode==="color_temp"&&a.color_temp_kelvin){
+   const k=Math.round(a.color_temp_kelvin);
+   const n=k<=3000?"Calda":k<=4500?"Neutra":"Fredda";
+   return`Accesa · ${n} ${k}K · ${pct}%`;
+  }
+  if(Array.isArray(a.hs_color)){
+   const[h,sat]=a.hs_color;
+   if(Math.abs(h-30)<12&&sat>85&&pct<=10)return`Accesa · Arancione notte · ${pct}%`;
+   return`Accesa · Colore · ${pct}%`;
+  }
+  return this._isColor()?`Accesa · ${pct}%`:"Accesa";
+ }
+ _call(data){this._hass?.callService("light","turn_on",{entity_id:this._config.entity,...data});}
+ _callSoon(data){clearTimeout(this._sendTimer);this._sendTimer=setTimeout(()=>this._call(data),140);}
+ _toggle(){this._hass?.callService("light","toggle",{entity_id:this._config.entity});}
+ _build(){
+  const c=this._config;
+  this.shadowRoot.innerHTML=`<style>${JG_BASE}
+   .tile{width:100%;text-align:left;font:inherit;cursor:pointer;padding:14px;border:1px solid var(--divider-color,#2c2c2e);transition:.2s;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+   .tile:active{transform:scale(.985)}.tile.pressing{outline:3px solid #ff9500;outline-offset:2px;transform:scale(.98)}
+   .top{display:flex;align-items:flex-start;gap:10px}
+   .bulb{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#2a2a2c;transition:.3s;flex:none;color:#fff}
+   .bulb ha-icon{--mdc-icon-size:24px}
+   .name{font-size:15px;font-weight:700;line-height:1.25;display:block;overflow-wrap:anywhere}
+   .state{color:var(--secondary-text-color,#9a9a9e);font-size:12px;display:block;margin-top:3px;line-height:1.35}
+   .toggle{margin-left:auto;width:46px;height:27px;border-radius:99px;background:#3a3a3c;position:relative;flex:none}
+   .toggle i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.25s}
+   .toggle.on{background:#ff9500}.toggle.on i{left:22px}
+   .bar{height:8px;border-radius:99px;background:var(--secondary-background-color,#333);margin-top:16px;overflow:hidden}
+   .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff9500,#ffd9a0);transition:.25s}
+   .foot{display:flex;justify-content:space-between;gap:8px;color:var(--secondary-text-color,#8e8e93);font-size:11px;margin-top:8px}
+   .foot b{color:var(--primary-text-color,#ddd);font-size:11px;text-align:right}
+   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center;z-index:999;padding:0}
+   .backdrop.open{display:flex}
+   .modal{background:var(--ha-card-background,var(--card-background-color,#1c1c1e));color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,#333);border-radius:28px 28px 0 0;width:min(520px,100%);max-height:92vh;overflow:auto;padding:18px 18px 24px;animation:jlup .25s ease;box-sizing:border-box}
+   @media(min-width:640px){.backdrop{align-items:center;padding:20px}.modal{border-radius:28px}}
+   @keyframes jlup{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
+   .grab{width:42px;height:5px;border-radius:99px;background:#444;margin:0 auto 14px}@media(min-width:640px){.grab{display:none}}
+   .head{display:flex;align-items:center;gap:12px}.head .bulb{width:56px;height:56px}.head .bulb ha-icon{--mdc-icon-size:29px}
+   .head .name{font-size:18px}.head .state{font-size:13px}
+   .close{margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff);font-size:20px;cursor:pointer;flex:none}
+   .rowlabel{display:flex;justify-content:space-between;color:var(--secondary-text-color,#c9c9cd);font-size:13px;margin:18px 2px 8px}
+   .rowlabel b{color:var(--primary-text-color,#fff)}
+   input[type=range]{width:100%;height:34px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+   input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:99px;background:var(--track,#444)}
+   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-7px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.25);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+   input[type=range]::-moz-range-track{height:12px;border-radius:99px;background:var(--track,#444)}
+   input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.25)}
+   .bright{--track:linear-gradient(90deg,#3a2a18,#ffb340,#fff3d6)}.temp{--track:linear-gradient(90deg,#ff9a3c,#ffd9a0,#fff,#cfe4ff)}
+   .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+   .preset{border:1px solid var(--divider-color,#333);background:var(--secondary-background-color,#242426);color:var(--primary-text-color,#ddd);border-radius:16px;padding:10px 4px;text-align:center;cursor:pointer;font-size:12px;font:inherit}
+   .preset i{display:block;width:30px;height:30px;border-radius:50%;margin:0 auto 6px;border:2px solid rgba(255,255,255,.15)}
+   .preset.sel{border-color:#ff9500;background:rgba(255,149,0,.12)}
+   .wheelwrap{display:flex;justify-content:center;padding:6px 0 2px}
+   .wheel{position:relative;width:min(240px,70vw);aspect-ratio:1;border-radius:50%;cursor:pointer;touch-action:none;background:radial-gradient(circle,#fff 0%,rgba(255,255,255,0) 68%),conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 8px 24px rgba(0,0,0,.35)}
+   .marker{position:absolute;width:28px;height:28px;border:3px solid #fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none;background:#ff7a00;left:50%;top:50%}
+   .colors{display:flex;gap:10px;flex-wrap:wrap}
+   .sw{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.18);cursor:pointer;padding:0}
+   .bigoff{width:100%;margin-top:20px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff);font-size:15px;cursor:pointer;font:inherit}
+   .bigoff.on{background:#ff9500;color:#1c1000;font-weight:700}
+   .modal.off .dim{opacity:.45}
+  </style>
+  <ha-card class="tile" id="tile" role="button" tabindex="0">
+   <span class="top"><span class="bulb" id="tbulb"><ha-icon icon="${jgEsc(c.icon||"mdi:lightbulb")}"></ha-icon></span>
+   <span style="min-width:0"><span class="name" id="tname"></span><span class="state" id="tstate"></span></span>
+   <span class="toggle" id="ttoggle" aria-hidden="true"><i></i></span></span>
+   <span class="bar" id="tbarwrap" style="display:none"><i id="tbar"></i></span>
+   <span class="foot" id="tfoot"></span>
+  </ha-card>
+  <div class="backdrop" id="backdrop">
+   <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <div class="head"><div class="bulb" id="mbulb"><ha-icon icon="${jgEsc(c.icon||"mdi:lightbulb")}"></ha-icon></div>
+    <div style="min-width:0"><span class="name" id="mname"></span><span class="state" id="mstate"></span></div>
+    <button class="close" id="close" aria-label="Chiudi">✕</button></div>
+    <div class="dim">
+     <div class="rowlabel"><span>Luminosità</span><b id="bval"></b></div>
+     <input type="range" class="bright" id="bright" min="1" max="100" value="6" aria-label="Luminosità">
+     <div id="tempwrap">
+      <div class="rowlabel"><span>Temperatura bianco</span><b id="tval">—</b></div>
+      <input type="range" class="temp" id="temp" min="2700" max="6500" step="100" value="2700" aria-label="Temperatura bianco">
+     </div>
+     <div class="rowlabel"><span>Preset</span></div>
+     <div class="presets" id="presets">
+      <button class="preset" data-preset="notte"><i style="background:#ff7a00"></i>Notte</button>
+      <button class="preset" data-preset="calda"><i style="background:#ffb46b"></i>Calda</button>
+      <button class="preset" data-preset="neutra"><i style="background:#ffe7c4"></i>Neutra</button>
+      <button class="preset" data-preset="fredda"><i style="background:#dbeafe"></i>Fredda</button>
+     </div>
+     <div class="rowlabel"><span>Colore — tocca o trascina</span><b id="cval"></b></div>
+     <div class="wheelwrap"><div class="wheel" id="wheel" role="slider" aria-label="Ruota colori"><div class="marker" id="marker"></div></div></div>
+     <div class="rowlabel"><span>Colori rapidi</span></div>
+     <div class="colors" id="colors"></div>
+    </div>
+    <button class="bigoff" id="bigoff"></button>
+   </div>
+  </div>`;
+  const q=id=>this.shadowRoot.querySelector("#"+id);
+  this._q=q;
+  // colori rapidi
+  JL_PALETTE.forEach(col=>{
+   const b=document.createElement("button");b.className="sw";b.style.background=col;b.setAttribute("aria-label","Colore "+col);
+   b.addEventListener("click",()=>{const[h,s]=jlHexHs(col);this._call({hs_color:[h,s]});});
+   q("colors").appendChild(b);
+  });
+  // tile: tocco on/off, pressione lunga modale (solo colori)
+  const tile=q("tile");let timer=null,long=false,sx=0,sy=0;
+  const cancel=()=>{clearTimeout(timer);timer=null;tile.classList.remove("pressing");};
+  tile.addEventListener("pointerdown",e=>{long=false;sx=e.clientX;sy=e.clientY;
+   if(!this._isColor())return;
+   tile.classList.add("pressing");
+   timer=setTimeout(()=>{long=true;cancel();this._open();},500);});
+  tile.addEventListener("pointermove",e=>{if(timer&&Math.hypot(e.clientX-sx,e.clientY-sy)>12)cancel();});
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>tile.addEventListener(ev,cancel));
+  tile.addEventListener("contextmenu",e=>e.preventDefault());
+  tile.addEventListener("click",()=>{if(long){long=false;return;}this._toggle();});
+  tile.addEventListener("keydown",e=>{
+   if(e.key==="Enter"||e.key===" "){e.preventDefault();this._toggle();}
+  });
+  q("close").addEventListener("click",()=>this._close());
+  q("backdrop").addEventListener("click",e=>{if(e.target===q("backdrop"))this._close();});
+  this._esc=e=>{if(e.key==="Escape"&&this._modalOpen)this._close();};
+  document.addEventListener("keydown",this._esc);
+  q("bigoff").addEventListener("click",()=>this._toggle());
+  const bright=q("bright"),temp=q("temp");
+  [bright,temp].forEach(el=>{
+   el.addEventListener("pointerdown",()=>this._interacting=true);
+   ["pointerup","pointercancel","change"].forEach(ev=>el.addEventListener(ev,()=>{this._interacting=false;this._sync();}));
+  });
+  bright.addEventListener("input",()=>{q("bval").textContent=bright.value+"%";this._callSoon({brightness_pct:Number(bright.value)});});
+  temp.addEventListener("input",()=>{q("tval").textContent=temp.value+"K";this._callSoon({color_temp_kelvin:Number(temp.value)});});
+  q("presets").querySelectorAll(".preset").forEach(btn=>btn.addEventListener("click",()=>{
+   const p=btn.dataset.preset;
+   if(p==="notte")this._call({hs_color:[30,100],brightness_pct:6});
+   else if(p==="calda")this._call({color_temp_kelvin:2700,brightness_pct:30});
+   else if(p==="neutra")this._call({color_temp_kelvin:4000,brightness_pct:60});
+   else this._call({color_temp_kelvin:6500,brightness_pct:100});
+  }));
+  // ruota colori
+  const wheel=q("wheel");let dragging=false;
+  const pick=e=>{
+   const rect=wheel.getBoundingClientRect(),r=rect.width/2;
+   let dx=e.clientX-rect.left-r,dy=e.clientY-rect.top-r,dist=Math.hypot(dx,dy);
+   if(dist>r){dx*=r/dist;dy*=r/dist;dist=r;}
+   const hue=(Math.atan2(dy,dx)*180/Math.PI+90+360)%360,sat=Math.min(1,dist/r)*100;
+   this._setMarker(hue,sat);
+   q("cval").textContent=Math.round(hue)+"° · "+Math.round(sat)+"%";
+   this._callSoon({hs_color:[hue,sat]});
+  };
+  wheel.addEventListener("pointerdown",e=>{dragging=true;this._interacting=true;try{wheel.setPointerCapture(e.pointerId);}catch(_){}pick(e);});
+  wheel.addEventListener("pointermove",e=>{if(dragging)pick(e);});
+  ["pointerup","pointercancel"].forEach(ev=>wheel.addEventListener(ev,()=>{dragging=false;this._interacting=false;this._sync();}));
+ }
+ disconnectedCallback(){if(this._esc)document.removeEventListener("keydown",this._esc);this._close();}
+ _open(){if(!this._isColor())return;this._modalOpen=true;this._q("backdrop").classList.add("open");this._sync();}
+ _close(){this._modalOpen=false;this._q?.("backdrop")?.classList.remove("open");}
+ _setMarker(hue,sat){
+  const wheel=this._q("wheel"),marker=this._q("marker");if(!wheel||!marker)return;
+  const r=wheel.clientWidth/2,rad=(hue-90)*Math.PI/180;
+  marker.style.left=(r+Math.cos(rad)*(sat/100)*r)+"px";
+  marker.style.top=(r+Math.sin(rad)*(sat/100)*r)+"px";
+  marker.style.background=jlHsvHex(hue,sat/100);
+ }
+ _sync(){
+  if(!this._q||!this._config)return;
+  const q=this._q,s=this._state(),on=s?.state==="on",color=this._isColor(),pct=this._pct(),col=this._color();
+  const name=this._config.name||s?.attributes?.friendly_name||this._config.entity;
+  q("tname").textContent=name;q("mname").textContent=name;
+  q("tstate").textContent=this._label();q("mstate").textContent=this._label();
+  q("ttoggle").classList.toggle("on",on);
+  q("tile").setAttribute("aria-label",name+": tocco per accendere o spegnere"+(color?", tieni premuto per i colori":""));
+  [q("tbulb"),q("mbulb")].forEach(b=>{b.style.background=col;
+   b.style.boxShadow=on?`0 0 ${16+Math.max(.15,pct/100)*36}px ${col}`:"none";});
+  q("tbarwrap").style.display=color?"block":"none";
+  q("tbar").style.width=(on?pct:0)+"%";
+  q("tfoot").innerHTML=color?`<span>Colore</span><b>Tieni premuto per i colori</b>`:`<span>Normale · senza colori</span><b>Solo on/off</b>`;
+  q("modal").classList.toggle("off",!on);
+  q("bigoff").classList.toggle("on",on);q("bigoff").textContent=on?"Spegni":"Accendi";
+  if(document.activeElement!==q("bright"))q("bright").value=pct;
+  q("bval").textContent=pct+"%";
+  const a=s?.attributes||{};
+  q("tempwrap").style.display=this._hasTemp()?"":"none";
+  if(a.color_mode==="color_temp"&&a.color_temp_kelvin){
+   if(document.activeElement!==q("temp"))q("temp").value=Math.round(a.color_temp_kelvin/100)*100;
+   q("tval").textContent=Math.round(a.color_temp_kelvin)+"K";
+  }else q("tval").textContent="—";
+  // preset selezionato
+  let sel=null;
+  if(on&&Array.isArray(a.hs_color)&&Math.abs(a.hs_color[0]-30)<12&&a.hs_color[1]>85&&pct<=10)sel="notte";
+  else if(on&&a.color_mode==="color_temp"&&a.color_temp_kelvin){
+   const k=a.color_temp_kelvin;sel=k<=3000?"calda":k<=4500?"neutra":"fredda";
+  }
+  q("presets").querySelectorAll(".preset").forEach(b=>b.classList.toggle("sel",b.dataset.preset===sel));
+  if(Array.isArray(a.hs_color)){
+   q("cval").textContent=Math.round(a.hs_color[0])+"° · "+Math.round(a.hs_color[1])+"%";
+   if(this._modalOpen)requestAnimationFrame(()=>this._setMarker(a.hs_color[0],a.hs_color[1]));
+  }else q("cval").textContent="";
+ }
+}
+
+
 try{ if(!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card",JarvisCameraCard); }catch(e){}
 try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips",JarvisPresetChips); }catch(e){}
 try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
 try{ if(!customElements.get("jarvis-tabs-card")) customElements.define("jarvis-tabs-card",JarvisTabsCard); }catch(e){}
+try{ if(!customElements.get("jarvis-light-card")) customElements.define("jarvis-light-card",JarvisLightCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
  {type:"jarvis-camera-card",name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
  {type:"jarvis-preset-chips",name:"Jarvis Preset Chips",description:"Preset a icona per select e climate"},
  {type:"jarvis-status-card",name:"Jarvis Status",description:"Stato parlante con pill colorata"},
  {type:"jarvis-tabs-card",name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
+ {type:"jarvis-light-card",name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
 );

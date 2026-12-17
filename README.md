@@ -38,6 +38,7 @@ Replica fedele dello stile Lovelace Minimalist della Home, senza button-card né
 - `custom:jarvis-preset-chips` — preset a icona per `select`/`input_select`/`climate`, attivo evidenziato; `options` opzionali con `value`/`label`/`icon`/`danger`, altrimenti opzioni dell'entità con icone italiane di default. `hide_header: true` nasconde icona/titolo, `divider: true` aggiunge una riga di divisione sotto i preset.
 - `custom:jarvis-status-card` — icona, titolo, sottotitolo e pill di stato parlante; `state_map` per stato con `label`/`subtitle`/`icon`/`color`/`tone` (ok/alarm/warn/neutral), tap = more-info o `tap_action`.
 - `custom:jarvis-tabs-card` — tab a pillola segmentata (attivo pieno, icona + conteggio automatico dalle card contenute o `badge`), tab attiva ricordata per dispositivo (`id`). Ogni tab: `label`, `icon`, `card` (o `cards`).
+- `custom:jarvis-light-card` — tile luce compatta: tocco = on/off; se la luce prevede colori (`supported_color_modes` hs/rgb), pressione lunga apre la modale con luminosità, temperatura bianco, preset Notte/Calda/Neutra/Fredda, ruota colori (tocco/trascinamento) e colori rapidi. Senza colori resta compatta solo on/off, nessuna modale. Config: `entity`, `name`/`icon` opzionali.
 - `custom:jarvis-title-card` — titolo di sezione trasparente, sottotitolo opzionale.
 
 ```yaml
