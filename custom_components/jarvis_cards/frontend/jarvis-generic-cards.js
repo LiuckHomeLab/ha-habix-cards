@@ -17,6 +17,8 @@ function jgAction(el,hass,action,entityId){
   const[d,s]=(action.service||action.perform_action).split(".");
   hass?.callService(d,s,action.data||action.service_data||{},action.target);}
 }
+const JG_ICON_ALIASES={"mdi:fire-clock":"mdi:clock-outline"};
+const jgIcon=icon=>JG_ICON_ALIASES[icon]||icon||"mdi:information-outline";
 function jgAgo(iso){
  if(!iso)return"";
  const min=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/60000));
@@ -235,10 +237,14 @@ function jgExpandText(text,stateObj,config={}){
   if(key==="unit")return config.unit||stateObj?.attributes?.unit_of_measurement||"";
   if(key==="name")return config.name||stateObj?.attributes?.friendly_name||"";
   if(key==="last_changed_time"){
-   if(!stateObj?.last_changed)return"—";
-   return new Date(stateObj.last_changed).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+   const changed=stateObj?.last_changed||stateObj?.last_updated;
+   if(!changed)return"—";
+   return new Date(changed).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   }
-  if(key==="last_changed")return stateObj?.last_changed?jgAgo(stateObj.last_changed):"—";
+  if(key==="last_changed"){
+   const changed=stateObj?.last_changed||stateObj?.last_updated;
+   return changed?jgAgo(changed):"—";
+  }
   if(key.startsWith("attribute:")){
    const v=stateObj?.attributes?.[key.slice(10)];
    if(Array.isArray(v))return v.join(config.join||", ");
@@ -270,8 +276,8 @@ class JarvisStatusCard extends HTMLElement{
   const s=c.entity?this._hass?.states[c.entity]:undefined;
   const state=Array.isArray(c.entities)?jgAggregateState(this._hass,c.entities):(s?.state??"");
   const over=(c.state_map&&c.state_map[state])||{};
-  const name=over.name||over.title||c.name||s?.attributes.friendly_name||c.entity||"";
-  const label=over.label||c.label||JG_STATE_IT[state]||state||"—";
+  const name=jgExpandText(over.name||over.title||c.name||s?.attributes.friendly_name||c.entity||"",s,c);
+  const label=jgExpandText(over.label||c.label||JG_STATE_IT[state]||state||"—",s,c);
   let subtitle=over.subtitle||c.subtitle||"";
   if(!subtitle&&c.subtitle_attribute){
    const v=s?.attributes?.[c.subtitle_attribute];
@@ -282,7 +288,7 @@ class JarvisStatusCard extends HTMLElement{
   if(!subtitle&&s?.attributes.allarmi_descrizione)
    subtitle=[].concat(s.attributes.allarmi_descrizione).join(", ");
   subtitle=jgExpandText(subtitle,s,c);
-  const icon=over.icon||c.icon||s?.attributes.icon||"mdi:information-outline";
+  const icon=jgIcon(over.icon||c.icon||s?.attributes.icon);
   const tone=over.tone||c.tone||jgDefaultTone(state);
   const[rgb,fg]=jgToneColor(tone,over.color||over.icon_color||c.color||c.icon_color);
   const vertical=c.layout==="vertical";
@@ -312,6 +318,16 @@ class JarvisStatusCard extends HTMLElement{
     .status:not(.vertical) .t{flex:1 1 calc(100% - 48px)}
     .status:not(.vertical) .t b{font-size:15px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
     .pill{font-size:10px;padding:4px 8px;margin-left:48px}
+   }
+   @container(max-width:240px){
+    .status:not(.vertical){gap:8px;padding:11px;row-gap:7px}
+    .status:not(.vertical) .ico{width:36px;height:36px}
+    .status:not(.vertical) .ico ha-icon{--mdc-icon-size:19px}
+    .status:not(.vertical) .t{flex-basis:calc(100% - 44px)}
+    .status:not(.vertical) .t b{font-size:14px;line-height:1.2}
+    .status:not(.vertical) .t span{font-size:12px;line-height:1.3}
+    .status:not(.vertical) .value{font-size:24px}
+    .status:not(.vertical) .pill{margin-left:44px}
    }
   </style><ha-card><div class="status ${vertical?"vertical":""}">
    <span class="ico"><ha-icon icon="${jgEsc(icon)}"></ha-icon></span>
@@ -343,8 +359,8 @@ class JarvisChipsCard extends HTMLElement{
   const s=chip.entity?this._hass?.states[chip.entity]:undefined;
   const state=s?.state??"";
   const over=(chip.state_map&&chip.state_map[state])||{};
-  const name=over.name||chip.name||s?.attributes?.friendly_name||chip.entity||"";
-  const icon=over.icon||chip.icon||s?.attributes?.icon||"mdi:information-outline";
+  const name=jgExpandText(over.name||chip.name||s?.attributes?.friendly_name||chip.entity||"",s,chip);
+  const icon=jgIcon(over.icon||chip.icon||s?.attributes?.icon);
   const tone=over.tone||chip.tone||jgDefaultTone(state);
   const[rgb,fg]=jgToneColor(tone,over.color||over.icon_color||chip.color||chip.icon_color);
   let main="",detail="";
