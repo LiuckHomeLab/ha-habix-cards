@@ -488,8 +488,12 @@ class JarvisTabsCard extends HTMLElement{
 // Contenitore responsive dichiarativo, sostituto di Layout Card.
 // Config: {cards, columns|column_template|min_column_width, tablet_columns,
 // mobile_columns, areas, tablet_areas, mobile_areas, gap, breakpoint,
-// tablet_breakpoint, align_items}. Le card figlie possono dichiarare
-// grid_area oppure view_layout: {"grid-area": nome, "grid-column": valore}.
+// tablet_breakpoint, align_items, margin, padding, card_margin}. Le card
+// figlie possono dichiarare grid_area oppure view_layout:
+// {"grid-area": nome, "grid-column": valore}.
+// Spaziature di default identiche a Layout Card: contenitore con margine
+// 0 4px e padding 4px 0, ogni card con margine 4px 4px 8px (o il valore
+// del tema --masonry-view-card-margin), oltre all'eventuale gap.
 function jgGridNumber(value,fallback,min=0){
  const n=Number(value);
  return Number.isFinite(n)&&n>=min?n:fallback;
@@ -511,6 +515,14 @@ function jgGridGap(value,fallback){
  if(typeof value==="number"&&Number.isFinite(value)&&value>=0)return`${value}px`;
  const gap=String(value).trim();
  return /^\d+(?:\.\d+)?(?:px|rem|em|%)$/.test(gap)?gap:fallback;
+}
+function jgGridSpacing(value,fallback){
+ if(value===undefined||value===null||value==="")return fallback;
+ if(typeof value==="number"&&Number.isFinite(value)&&value>=0)return`${value}px`;
+ const parts=String(value).trim().split(/\s+/);
+ const valid=parts.length>=1&&parts.length<=4&&parts.every(part=>
+  part==="0"||/^\d+(?:\.\d+)?(?:px|rem|em|%)$/.test(part));
+ return valid?parts.join(" "):fallback;
 }
 class JarvisGridCard extends HTMLElement{
  constructor(){super();this.attachShadow({mode:"open"});this._cards=[];this._buildToken=0;}
@@ -574,6 +586,11 @@ class JarvisGridCard extends HTMLElement{
   grid.style.gridTemplateColumns=this._columnsTemplate(mode);
   grid.style.gridTemplateAreas=this._areas(mode);
   grid.style.gap=this._gap(mode);
+  grid.style.margin=jgGridSpacing(this._config.margin,"0px 4px");
+  grid.style.padding=jgGridSpacing(this._config.padding,"4px 0px");
+  grid.style.setProperty("--jarvis-grid-card-margin",
+   jgGridSpacing(this._config.card_margin,
+    "var(--masonry-view-card-margin, 4px 4px 8px)"));
   grid.style.alignItems=["start","center","end","stretch"].includes(this._config.align_items)?this._config.align_items:"stretch";
  }
  _setupMediaQueries(){
@@ -616,8 +633,8 @@ class JarvisGridCard extends HTMLElement{
  _renderShell(){
   this.shadowRoot.innerHTML=`<style>
    :host{display:block;width:100%;min-width:0;box-sizing:border-box;background:transparent}
-   .grid{display:grid;width:100%;min-width:0;box-sizing:border-box}
-   .grid>*{min-width:0}
+   .grid{display:grid;min-width:0;box-sizing:border-box}
+   .grid>*{min-width:0;margin:var(--jarvis-grid-card-margin,var(--masonry-view-card-margin,4px 4px 8px))}
   </style><div class="grid"></div>`;
  }
  connectedCallback(){if(this._config){this._setupMediaQueries();}}
