@@ -345,7 +345,8 @@ class JarvisRoomCard extends HTMLElement {
     this._config = config;
     this._render();
   }
-  set hass(hass){ this._hass = hass; this._render(); }
+  set hass(hass){ this._hass = hass; if(this._lightModal) this._lightModal.hass = hass; this._render(); }
+  disconnectedCallback(){ this._lightModal?.remove(); this._lightModal = null; }
   getCardSize(){ return 3; }
   getGridOptions(){ return {columns:2, min_columns:2, rows:"auto"}; }
   _label(){
@@ -367,6 +368,21 @@ class JarvisRoomCard extends HTMLElement {
       style="--rgb:${rgb};--fg:${fg}" title="${jcEsc(s?.attributes.friendly_name || sub.entity_id)}">
       <ha-icon icon="${jcEsc(icon)}"></ha-icon></button>`;
   }
+  _isColorLight(entity){
+    const modes = this._hass?.states[entity]?.attributes?.supported_color_modes || [];
+    return entity.startsWith("light.") && modes.some((m) => ["hs","rgb","rgbw","rgbww","xy"].includes(m));
+  }
+  _openLightModal(sub){
+    if(!customElements.get("jarvis-light-card")) return false;
+    if(!this._lightModal){
+      this._lightModal = document.createElement("jarvis-light-card");
+      document.body.appendChild(this._lightModal);
+    }
+    this._lightModal.setConfig({entity:sub.entity_id, name:sub.name, icon:sub.icon, modal_only:true});
+    this._lightModal.hass = this._hass;
+    this._lightModal.openModal();
+    return true;
+  }
   _render(){
     if(!this._config) return;
     const c = this._config;
@@ -383,6 +399,8 @@ class JarvisRoomCard extends HTMLElement {
         background:var(--secondary-background-color,#2c303c);color:var(--secondary-text-color,#9aa3b2);padding:0}
       .sub ha-icon{--mdc-icon-size:17px}
       .sub.on{background:rgba(var(--rgb),.22);color:var(--fg)}
+      .sub.pressing{outline:3px solid #ff9500;outline-offset:2px;transform:scale(.94)}
+      .sub{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
     </style>
     <ha-card><div class="room">
       <b>${jcEsc(c.name)}</b>
@@ -394,10 +412,28 @@ class JarvisRoomCard extends HTMLElement {
       const action = c.tap_action || (c.navigation_path ? {action:"navigate", navigation_path:c.navigation_path} : null);
       jcAction(this, this._hass, action, c.entity);
     });
-    this.shadowRoot.querySelectorAll(".sub").forEach((el) => el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      jcAction(this, this._hass, {action:"toggle"}, el.dataset.entity);
-    }));
+    this.shadowRoot.querySelectorAll(".sub").forEach((el, i) => {
+      const sub = (c.sub_entities || [])[i] || {entity_id:el.dataset.entity};
+      let timer = null, long = false, sx = 0, sy = 0;
+      const cancel = () => { clearTimeout(timer); timer = null; el.classList.remove("pressing"); };
+      el.addEventListener("pointerdown", (e) => {
+        e.stopPropagation(); long = false; sx = e.clientX; sy = e.clientY;
+        if(!this._isColorLight(sub.entity_id)) return;
+        el.classList.add("pressing");
+        timer = setTimeout(() => { long = true; cancel(); this._openLightModal(sub); }, 500);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if(timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 12) cancel();
+      });
+      ["pointerup","pointercancel","pointerleave"].forEach((ev) =>
+        el.addEventListener(ev, (e) => { e.stopPropagation(); cancel(); }));
+      el.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); });
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if(long){ long = false; return; }
+        jcAction(this, this._hass, {action:"toggle"}, el.dataset.entity);
+      });
+    });
   }
 }
 

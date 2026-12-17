@@ -441,7 +441,7 @@ class JarvisLightCard extends HTMLElement{
    .bigoff.on{background:#ff9500;color:#1c1000;font-weight:700}
    .modal.off .dim{opacity:.45}
   </style>
-  <ha-card class="tile" id="tile" role="button" tabindex="0">
+  <ha-card class="tile" id="tile" role="button" tabindex="0" ${c.modal_only?'style="display:none"':""}>
    <span class="top"><span class="bulb" id="tbulb"><ha-icon icon="${jgEsc(c.icon||"mdi:lightbulb")}"></ha-icon></span>
    <span style="min-width:0"><span class="name" id="tname"></span><span class="state" id="tstate"></span></span>
    <span class="toggle" id="ttoggle" aria-hidden="true"><i></i></span></span>
@@ -533,6 +533,7 @@ class JarvisLightCard extends HTMLElement{
   ["pointerup","pointercancel"].forEach(ev=>wheel.addEventListener(ev,()=>{dragging=false;this._interacting=false;this._sync();}));
  }
  disconnectedCallback(){if(this._esc)document.removeEventListener("keydown",this._esc);this._close();}
+ openModal(){this._open();}
  _open(){if(!this._isColor())return;this._modalOpen=true;this._q("backdrop").classList.add("open");this._sync();}
  _close(){this._modalOpen=false;this._q?.("backdrop")?.classList.remove("open");}
  _setMarker(hue,sat){
