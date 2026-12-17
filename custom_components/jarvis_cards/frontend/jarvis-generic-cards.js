@@ -493,7 +493,10 @@ class JarvisTabsCard extends HTMLElement{
 // {"grid-area": nome, "grid-column": valore}.
 // Spaziature di default identiche a Layout Card: contenitore con margine
 // 0 4px e padding 4px 0, ogni card con margine 4px 4px 8px (o il valore
-// del tema --masonry-view-card-margin), oltre all'eventuale gap.
+// del tema --masonry-view-card-margin), oltre all'eventuale gap. Le card
+// figlie devono restare width:auto: molte card Jarvis dichiarano
+// width:100% sull'host e, con i margini, sforerebbero a destra della
+// colonna, lasciando un margine sinistro visibilmente piu grande.
 function jgGridNumber(value,fallback,min=0){
  const n=Number(value);
  return Number.isFinite(n)&&n>=min?n:fallback;
@@ -634,7 +637,7 @@ class JarvisGridCard extends HTMLElement{
   this.shadowRoot.innerHTML=`<style>
    :host{display:block;width:100%;min-width:0;box-sizing:border-box;background:transparent}
    .grid{display:grid;min-width:0;box-sizing:border-box}
-   .grid>*{min-width:0;margin:var(--jarvis-grid-card-margin,var(--masonry-view-card-margin,4px 4px 8px))}
+   .grid>*{width:auto;max-width:100%;min-width:0;margin:var(--jarvis-grid-card-margin,var(--masonry-view-card-margin,4px 4px 8px))}
   </style><div class="grid"></div>`;
  }
  connectedCallback(){if(this._config){this._setupMediaQueries();}}
