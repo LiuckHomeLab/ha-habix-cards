@@ -206,8 +206,11 @@ class JarvisWelcomeCard extends HTMLElement {
     const name = over.name || b.name || "";
     const icon = over.icon || b.icon || "mdi:gesture-tap-button";
     const [rgb, fg] = jcColor(over.color || b.color);
+    const badgeVal = b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null;
+    const badge = badgeVal != null && !["unknown","unavailable",""].includes(String(badgeVal))
+      ? `<span class="bdg">${jcEsc(badgeVal)}</span>` : "";
     return `<button class="scene" data-entity="${jcEsc(b.entity_id || "")}" style="--rgb:${rgb};--fg:${fg}">
-      <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon></span>
+      <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon>${badge}</span>
       <span class="nm">${jcEsc(name).replace(/\\n/g,"<br>")}</span></button>`;
   }
   _render(){
@@ -218,9 +221,10 @@ class JarvisWelcomeCard extends HTMLElement {
     const sig = jcSig([c0,
       wx ? [wx.state, wx.attributes?.temperature] : null,
       c0.collapse_entity ? this._hass?.states[c0.collapse_entity]?.state : null,
-      (c0.buttons || []).map((b) => b.state_entity
-        ? [this._hass?.states[b.state_entity]?.state,
-           this._hass?.states[b.state_entity]?.attributes?.is_closed] : null),
+      (c0.buttons || []).map((b) => [
+        b.state_entity ? this._hass?.states[b.state_entity]?.state : null,
+        b.state_entity ? this._hass?.states[b.state_entity]?.attributes?.is_closed : null,
+        b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null]),
       now.toDateString(), now.getHours()]);
     if(sig === this._sig) return;
     this._sig = sig;
@@ -245,13 +249,14 @@ class JarvisWelcomeCard extends HTMLElement {
       .hi{font-size:clamp(18px,7.2cqw,28px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .weather{color:var(--secondary-text-color,#9aa3b2);margin:8px 0 18px}
       .scene-label{font-size:15px;font-weight:700;margin-bottom:10px}
-      .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+      .scenes{display:grid;grid-template-columns:repeat(var(--cols,3),1fr);gap:12px;align-items:start}
       .scene{border:0;cursor:pointer;background:transparent;color:var(--primary-text-color);
         padding:0;text-align:center;font:inherit;font-size:12px;font-weight:600;min-width:0;
         align-self:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
-      .scene .ic{width:56px;height:56px;flex:0 0 56px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
+      .scene .ic{position:relative;width:56px;height:56px;flex:0 0 56px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
         background:var(--fg);color:#fff}
       .scene .ic ha-icon{--mdc-icon-size:28px}
+      .scene .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ffc107;color:#1c1c1e;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
       .scene .nm{display:block;min-height:2.5em;line-height:1.25;white-space:normal;overflow-wrap:break-word}
     </style>
     <ha-card><div class="wrap">
@@ -261,7 +266,7 @@ class JarvisWelcomeCard extends HTMLElement {
       </div>
       <div class="hi">${this._greeting()}</div>
       <div class="weather">${jcEsc(this._weather())}</div>
-      ${collapsed ? "" : `<div class="scene-label">Scene</div><div class="scenes">${(c.buttons || []).map((b) => this._button(b)).join("")}</div>`}
+      ${collapsed ? "" : `<div class="scene-label">Scene</div><div class="scenes" style="--cols:${Math.min((c.buttons||[]).length||3,4)}">${(c.buttons || []).map((b) => this._button(b)).join("")}</div>`}
     </div></ha-card>`;
     this.shadowRoot.querySelector("#chev")?.addEventListener("click", () =>
       this._hass?.callService("input_boolean", "toggle", {entity_id: c.collapse_entity}));
