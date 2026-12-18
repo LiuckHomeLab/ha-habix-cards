@@ -105,7 +105,6 @@ class JarvisShoppingCard extends HTMLElement{
     const title=this._config.title||this._hass?.states[this._config.entity]?.attributes.friendly_name||"Casa";
     const q=s=>this.shadowRoot.querySelector(s);
     q(".title").textContent=title;
-    q(".count").textContent=this._items===null?"…":`${active.length} da comprare`;
     q("#activeCount").textContent=active.length?`(${active.length})`:"";
     q("#doneCount").textContent=done.length?`(${done.length})`:"";
     q("#activeGrid").innerHTML=this._err?`<div class="empty">⚠️ ${jsEsc(this._err)}</div>`
@@ -230,8 +229,17 @@ class JarvisShoppingCard extends HTMLElement{
     .sub{color:var(--secondary-text-color,#9aa3b2);font-size:13px}
     .count{margin-left:auto;flex:none;background:#ffc107;color:#1c1c1e;font-size:13px;
       font-weight:800;border-radius:999px;padding:6px 12px}
+    .head{border-bottom:1px solid var(--divider-color,#34343a);padding-bottom:13px}
+    .goBtn{margin-left:auto;flex:none;border:0;cursor:pointer;border-radius:999px;
+      background:#ffc107;color:#1c1c1e;padding:7px 12px;white-space:nowrap;
+      font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px}
+    .goBtn:active,.shareBtn:active{transform:scale(.96)}
+    .shareBtn{width:40px;height:40px;border:0;border-radius:50%;flex:none;cursor:pointer;
+      background:var(--secondary-background-color,#2c2c2e);color:inherit;display:grid;place-items:center}
+    .shareBtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;
+      stroke-linecap:round;stroke-linejoin:round}
     .addwrap{position:relative}
-    .addbar{display:flex;gap:8px;margin:16px 0 4px;background:var(--secondary-background-color,#2c2c2e);
+    .addbar{display:flex;gap:8px;margin:14px 0 4px;background:var(--secondary-background-color,#2c2c2e);
       border-radius:999px;padding:5px 5px 5px 18px}
     .addbar input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;
       color:var(--primary-text-color,#e8eaf0);font-family:inherit}
@@ -322,7 +330,8 @@ class JarvisShoppingCard extends HTMLElement{
     </style><ha-card>
     <div class="head"><div class="badge-icon">🛒</div>
       <div><h1 class="title">Casa</h1><div class="sub">Lista della spesa</div></div>
-      <div class="count">…</div></div>
+      <button class="goBtn" id="shoppingBtn" title="Avvisa che inizi la spesa"><span>🛍️</span> Inizia spesa</button>
+      <button class="shareBtn" id="shareBtn" aria-label="Condividi lista" title="Condividi"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"></path></svg></button></div>
     <div class="addwrap"><div class="addbar">
       <input id="newItem" type="text" placeholder="Aggiungi elemento…" autocomplete="off">
       <button id="addBtn" title="Aggiungi">+</button></div>
@@ -331,10 +340,8 @@ class JarvisShoppingCard extends HTMLElement{
     <div class="section">Da comprare <span class="n" id="activeCount"></span></div>
     <div class="grid" id="activeGrid"></div>
     <div id="doneSection">
-      <div class="section">Già comprati <span class="n" id="doneCount"></span></div>
+      <div class="section">Ultimi acquisti <span class="n" id="doneCount"></span></div>
       <div class="grid" id="doneGrid"></div></div>
-    <div class="foot"><button id="shareBtn">Condividi</button>
-      <button class="primary" id="shoppingBtn">🛒 Vado a fare la spesa</button></div>
     </ha-card>
     <div class="sheet" id="sheet"><div class="sheetInner">
       <div class="sheetHead"><button class="backBtn" id="closeCatalog">‹</button>
@@ -371,10 +378,24 @@ class JarvisShoppingCard extends HTMLElement{
         this._changeCategory(dx<0?1:-1);}});
     catBody.addEventListener("pointercancel",()=>{swipe=null;});
     q("#shoppingBtn").addEventListener("click",async()=>{
-      try{await this._hass.callService("bring","send_message",
-        {message:"going_shopping"},{entity_id:this._config.entity});
-        this._toast("🛒 Avvisata la famiglia: vado a fare la spesa");}
-      catch(e){this._toast("🛒 Buona spesa!");}});
+      // Notifica HA configurabile, nessun default: notify_service (o
+      // notify_services, lista) es. "notify.famiglia". Senza config il
+      // pulsante avvisa solo in card.
+      const raw=this._config.notify_services||this._config.notify_service;
+      const services=(Array.isArray(raw)?raw:raw?[raw]:[])
+        .map(v=>String(v).trim()).filter(Boolean)
+        .map(v=>v.includes(".")?v:"notify."+v);
+      if(!services.length){this._toast("🛍️ Inizia spesa: notifica non configurata");return;}
+      const n=this._active().length;
+      const data={title:"🛒 Inizia spesa",
+        message:n?`Vado a fare la spesa: ${n} articol${n===1?"o":"i"} in lista.`
+                 :"Vado a fare la spesa."};
+      if(this._config.notify_url)data.data={clickAction:this._config.notify_url,
+        url:this._config.notify_url};
+      try{for(const svc of services){const[domain,service]=svc.split(".",2);
+          await this._hass.callService(domain,service,data);}
+        this._toast("🛒 Notifica inviata: inizia la spesa");}
+      catch(e){this._toast("⚠️ "+((e&&e.message)||"Notifica non riuscita"));}});
     q("#shareBtn").addEventListener("click",async()=>{
       const text="Lista della spesa:\n"+this._active().map(i=>"• "+i.summary).join("\n");
       try{if(navigator.share)await navigator.share({title:"Lista della spesa",text});
