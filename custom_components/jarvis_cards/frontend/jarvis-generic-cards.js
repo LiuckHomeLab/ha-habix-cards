@@ -946,9 +946,9 @@ class JarvisAlarmCard extends HTMLElement{
   const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
   const btn=act?`<button class="toggle ${act}" id="toggle">${act==="arm"?"Arma":"Disarma"}</button>`:"";
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
-   ha-card{display:flex;align-items:center;gap:12px;padding:14px 16px}
-   .shield{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"background:#ef5350;color:#fff;border-radius:50%":""}}
-   .shield ha-icon{--mdc-icon-size:22px}
+   ha-card{display:flex;align-items:center;gap:14px;padding:12px 16px}
+   .shield{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"width:48px;height:48px;background:#ef5350;color:#fff;border-radius:50%":""}}
+   .shield ha-icon{--mdc-icon-size:${s?.state==="triggered"?"30px":"40px"}}
    .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .st{font-weight:700;color:${color}}
    .detail{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -956,24 +956,28 @@ class JarvisAlarmCard extends HTMLElement{
    .toggle.arm{border:1px solid rgba(242,139,130,.55);color:#f28b82}
    .toggle.disarm{border:1px solid rgba(129,201,149,.55);color:#81c995}
    .toggle:active{background:rgba(127,140,160,.18)}
-   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998}
-   .sheet{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(360px,calc(100vw - 20px));z-index:9999;
-    background:var(--ha-card-background,var(--card-background-color,#20242c));color:var(--primary-text-color,#e8eaed);
-    border-radius:24px;padding:18px;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,.6);box-sizing:border-box}
-   @media(min-width:700px){.sheet{bottom:auto;top:50%;transform:translate(-50%,-50%)}}
-   .sheet h3{margin:0 0 2px;font-size:17px}.sheet p{margin:0 0 8px;color:var(--secondary-text-color,#9aa3b2);font-size:13px}
-   .dots{letter-spacing:10px;font-size:24px;min-height:34px;color:#8ab4f8}
+   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;z-index:9998;padding:0}
+   .sheet{background:var(--ha-card-background,var(--card-background-color,#1c1c1e));color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,#333);border-radius:28px 28px 0 0;width:min(420px,100%);max-height:92vh;overflow:auto;padding:18px 18px 24px;animation:jaup .25s ease;box-sizing:border-box}
+   @media(min-width:640px){.backdrop{align-items:center;padding:20px}.sheet{border-radius:28px}}
+   @keyframes jaup{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
+   .grab{width:42px;height:5px;border-radius:99px;background:#444;margin:0 auto 14px}@media(min-width:640px){.grab{display:none}}
+   .head{display:flex;align-items:center;gap:12px;text-align:left}
+   .badge{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--secondary-background-color,#2a2a2c);flex:none;color:${color}}
+   .badge ha-icon{--mdc-icon-size:30px}
+   .head .name{font-size:18px}.head .state{font-size:13px;color:var(--secondary-text-color,#9a9a9e);margin-top:2px}
+   .close{margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff);font-size:20px;cursor:pointer;flex:none}
+   .dots{text-align:center;letter-spacing:12px;font-size:22px;min-height:36px;margin:16px 0 4px;color:#8ab4f8}
    .dots.err{color:#f28b82;animation:shake .35s}
    @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
    .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-   .pad button{background:rgba(127,140,160,.18);color:inherit;border:0;border-radius:14px;padding:14px;font-size:18px;cursor:pointer}
-   .pad button:active{background:rgba(127,140,160,.35)}
-   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-   .row button{border:0;border-radius:14px;padding:14px;font-weight:700;font-size:15px;cursor:pointer}
-   .cancel{background:rgba(127,140,160,.18);color:inherit}.confirm{color:#fff}
+   .pad button{border:1px solid var(--divider-color,#333);background:var(--secondary-background-color,#242426);color:var(--primary-text-color,#ddd);border-radius:16px;padding:14px 4px;font-size:18px;cursor:pointer;font:inherit}
+   .pad button:active{background:rgba(127,140,160,.3)}
+   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+   .row button{border:0;border-radius:16px;padding:14px;font-size:15px;cursor:pointer;font:inherit}
+   .cancel{background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff)}.confirm{color:#fff;font-weight:700}
    .confirm.arm{background:#a33b3b}.confirm.disarm{background:#2e7d4f}
-   .confirm:disabled{opacity:.5}
-   .msg{min-height:18px;font-size:12px;color:#fdd663;margin-top:8px}
+   .confirm:disabled{opacity:.45}
+   .msg{min-height:18px;font-size:12px;color:#fdd663;margin-top:10px;text-align:center}
   </style>
   <ha-card>
    <div class="shield"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
@@ -998,17 +1002,21 @@ class JarvisAlarmCard extends HTMLElement{
   const keys=["1","2","3","4","5","6","7","8","9","","0","⌫"];
   this._renderShell();
   const modal=this.shadowRoot.querySelector("#modal");
-  modal.innerHTML=`<div class="backdrop" id="backdrop"></div>
-  <div class="sheet" role="dialog" aria-label="${arm?"Armare":"Disarmare"} l'allarme">
-   <h3>${arm?"Armare l'allarme?":"Disarmare l'allarme?"}</h3>
-   <p>Inserisci il codice utente</p>
+  const st=this._state(),armed=this._armed();
+  modal.innerHTML=`<div class="backdrop" id="backdrop">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="${arm?"Armare":"Disarmare"} l'allarme">
+   <div class="grab"></div>
+   <div class="head"><div class="badge"><ha-icon icon="${st?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
+   <div style="min-width:0"><div class="name">${arm?"Armare l'allarme?":"Disarmare l'allarme?"}</div><div class="state">Inserisci il codice utente</div></div>
+   <button class="close" id="close" aria-label="Chiudi">✕</button></div>
    <div class="dots" id="dots"></div>
    <div class="pad">${keys.map(k=>`<button data-k="${k}" ${k?"":"disabled style='visibility:hidden'"}>${k}</button>`).join("")}</div>
    <div class="row"><button class="cancel" id="cancel">Annulla</button>
-   <button class="confirm ${act}" id="confirm">${arm?"🔒 Arma":"🔓 Disarma"}</button></div>
+   <button class="confirm ${act}" id="confirm">${arm?"Arma":"Disarma"}</button></div>
    <div class="msg" id="msg"></div>
-  </div>`;
-  modal.querySelector("#backdrop").addEventListener("click",()=>this._closeModal());
+  </div></div>`;
+  modal.querySelector("#backdrop").addEventListener("click",e=>{if(e.target.id==="backdrop")this._closeModal();});
+  modal.querySelector("#close").addEventListener("click",()=>this._closeModal());
   modal.querySelector("#cancel").addEventListener("click",()=>this._closeModal());
   modal.querySelector("#confirm").addEventListener("click",()=>this._confirm());
   modal.querySelectorAll(".pad button[data-k]").forEach(b=>b.addEventListener("click",()=>{
