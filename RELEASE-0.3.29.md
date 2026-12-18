@@ -1,0 +1,3 @@
+# Jarvis Cards 0.3.29
+
+- `custom:jarvis-shopping-card`: icone degli articoli affinate e molto più numerose — da 124 a 480 combinazioni distinte sui 492 articoli del catalogo (i doppioni restano solo per i nomi duplicati nel catalogo Bring). Ogni articolo ha ora un'icona principale dedicata o una combinazione con mini-badge distintivo in basso a destra (es. Arancia rossa 🍊+🔴, Bacche di goji 🫐+🟠, Prosciutto cotto 🥓+🩷, Salmone 🍣, Hamburger 🍔), anche nei suggerimenti di aggiunta e per i prodotti personalizzati noti (Viakal, Ace gentile, Mister Muscolo, Mortadella, Speck…). Niente artwork Bring: solo emoji nostre.
