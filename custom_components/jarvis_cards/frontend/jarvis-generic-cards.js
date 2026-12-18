@@ -493,7 +493,9 @@ class JarvisTabsCard extends HTMLElement{
 // {"grid-area": nome, "grid-column": valore}.
 // Spaziature di default identiche a Layout Card: contenitore con margine
 // 0 4px e padding 4px 0, ogni card con margine 4px 4px 8px (o il valore
-// del tema --masonry-view-card-margin), oltre all'eventuale gap. Le card
+// del tema --masonry-view-card-margin), oltre all'eventuale gap; nelle
+// griglie con aree nominate il margine card di default e' 0px, perche' le
+// tile (stanze) portano gia' il loro margine interno. Le card
 // figlie devono restare width:auto: molte card Jarvis dichiarano
 // width:100% sull'host e, con i margini, sforerebbero a destra della
 // colonna, lasciando un margine sinistro visibilmente piu grande.
@@ -596,9 +598,14 @@ class JarvisGridCard extends HTMLElement{
   const nested=this.getRootNode?.()?.host?.tagName==="JARVIS-GRID-CARD";
   grid.style.margin=jgGridSpacing(this._config.margin,nested?"0px":"0px 4px");
   grid.style.padding=jgGridSpacing(this._config.padding,"4px 0px");
+  // Griglia con aree nominate (stanze Home): le tile portano gia' il loro
+  // margine interno (room card 5px), sommare anche il card_margin masonry
+  // (4px 4px 8px) raddoppiava lo spazio tra le stanze (18px orizzontali,
+  // 22px verticali invece di 10px). Default 0px, card_margin esplicito vince.
+  const hasAreas=Boolean(this._config.areas||this._config.tablet_areas||this._config.mobile_areas);
   grid.style.setProperty("--jarvis-grid-card-margin",
    jgGridSpacing(this._config.card_margin,
-    "var(--masonry-view-card-margin, 4px 4px 8px)"));
+    nested&&hasAreas?"0px":"var(--masonry-view-card-margin, 4px 4px 8px)"));
   grid.style.alignItems=["start","center","end","stretch"].includes(this._config.align_items)?this._config.align_items:"stretch";
  }
  _setupMediaQueries(){
