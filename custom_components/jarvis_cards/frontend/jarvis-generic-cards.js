@@ -589,7 +589,12 @@ class JarvisGridCard extends HTMLElement{
   grid.style.gridTemplateColumns=this._columnsTemplate(mode);
   grid.style.gridTemplateAreas=this._areas(mode);
   grid.style.gap=this._gap(mode);
-  grid.style.margin=jgGridSpacing(this._config.margin,"0px 4px");
+  // Griglia annidata in un'altra jarvis-grid: il margine esterno lo danno
+  // gia' contenitore e card_margin della griglia madre; sommare anche il
+  // margine contenitore di questa (0 4px) allargava il bordo esterno
+  // rispetto alla plancia originale Layout Card (16px invece di 12px).
+  const nested=this.getRootNode?.()?.host?.tagName==="JARVIS-GRID-CARD";
+  grid.style.margin=jgGridSpacing(this._config.margin,nested?"0px":"0px 4px");
   grid.style.padding=jgGridSpacing(this._config.padding,"4px 0px");
   grid.style.setProperty("--jarvis-grid-card-margin",
    jgGridSpacing(this._config.card_margin,
