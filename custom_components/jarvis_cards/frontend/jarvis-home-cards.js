@@ -38,6 +38,13 @@ function jcAction(el, hass, action, entityId){
     hass?.callService(domain, service, action.data || action.service_data || {}, action.target);
   }
 }
+// Firma di render: niente ricostruzione DOM per aggiornamenti estranei,
+// altrimenti il browser perde l'ancora di scroll della plancia.
+const jcSig = (v) => { try { return JSON.stringify(v); } catch(e){ return String(v); } };
+function jcEntitySig(hass, id){
+  const s = id ? hass?.states[id] : undefined;
+  return s ? [s.state, s.attributes, s.last_changed] : null;
+}
 const JC_BASE = `
   :host{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
   ha-card{background:var(--ha-card-background,var(--card-background-color,#1c1f27));border-radius:24px;
@@ -149,6 +156,7 @@ class JarvisWelcomeCard extends HTMLElement {
   setConfig(config){
     if(!config.weather_entity && !config.buttons) throw new Error("weather_entity o buttons richiesti");
     this._config = config;
+    this._sig = null;
     this._render();
   }
   set hass(hass){ this._hass = hass; this._render(); }
@@ -204,6 +212,18 @@ class JarvisWelcomeCard extends HTMLElement {
   }
   _render(){
     if(!this._config) return;
+    const c0 = this._config;
+    const wx = this._hass?.states[c0.weather_entity];
+    const now = new Date();
+    const sig = jcSig([c0,
+      wx ? [wx.state, wx.attributes?.temperature] : null,
+      c0.collapse_entity ? this._hass?.states[c0.collapse_entity]?.state : null,
+      (c0.buttons || []).map((b) => b.state_entity
+        ? [this._hass?.states[b.state_entity]?.state,
+           this._hass?.states[b.state_entity]?.attributes?.is_closed] : null),
+      now.toDateString(), now.getHours()]);
+    if(sig === this._sig) return;
+    this._sig = sig;
     if(!this._built){
       this._built = true;
       this.shadowRoot.innerHTML = `<style>${JC_WX_CSS}</style><div id="card"></div><div id="wx"></div>`;
@@ -343,6 +363,7 @@ class JarvisRoomCard extends HTMLElement {
   setConfig(config){
     if(!config.name) throw new Error("name richiesto");
     this._config = config;
+    this._sig = null;
     this._render();
   }
   set hass(hass){ this._hass = hass; if(this._lightModal) this._lightModal.hass = hass; this._render(); }
@@ -386,6 +407,10 @@ class JarvisRoomCard extends HTMLElement {
   _render(){
     if(!this._config) return;
     const c = this._config;
+    const sig = jcSig([c, jcEntitySig(this._hass, c.entity),
+      (c.sub_entities || []).map((sub) => jcEntitySig(this._hass, sub.entity_id))]);
+    if(sig === this._sig) return;
+    this._sig = sig;
     const [rgb, fg] = jcColor(c.color);
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
       ha-card{margin:5px;width:calc(100% - 10px);height:auto;cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden;container-type:inline-size}
@@ -443,6 +468,7 @@ class JarvisPersonCard extends HTMLElement {
   setConfig(config){
     if(!config.entity) throw new Error("entity richiesto");
     this._config = config;
+    this._sig = null;
     this._render();
   }
   set hass(hass){ this._hass = hass; this._render(); }
@@ -451,6 +477,9 @@ class JarvisPersonCard extends HTMLElement {
   _render(){
     if(!this._config) return;
     const c = this._config;
+    const sig = jcSig([c, jcEntitySig(this._hass, c.entity)]);
+    if(sig === this._sig) return;
+    this._sig = sig;
     const s = this._hass?.states[c.entity];
     const name = c.name || s?.attributes.friendly_name || c.entity;
     const home = s?.state === "home";

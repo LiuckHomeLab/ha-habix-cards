@@ -19,6 +19,17 @@ function jgAction(el,hass,action,entityId){
 }
 const JG_ICON_ALIASES={"mdi:fire-clock":"mdi:clock-outline"};
 const jgIcon=icon=>JG_ICON_ALIASES[icon]||icon||"mdi:information-outline";
+// Firma di render: le card si ricostruiscono solo se cambia cio' che
+// mostrano davvero. Senza, ogni aggiornamento hass (anche di entita'
+// estranee) sostituisce il DOM e il browser perde l'ancora di scroll.
+const jgSig=v=>{try{return JSON.stringify(v);}catch(e){return String(v);}};
+function jgEntitySig(hass,id){
+ const s=id?hass?.states[id]:undefined;
+ return s?[s.state,s.attributes,s.last_changed]:null;
+}
+function jgEntitiesSig(hass,ids){
+ return [...new Set((ids||[]).filter(Boolean))].map(id=>[id,jgEntitySig(hass,id)]);
+}
 function jgAgo(iso){
  if(!iso)return"";
  const min=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/60000));
@@ -29,7 +40,7 @@ function jgAgo(iso){
 // ------------------------------------------------------------------ camera
 class JarvisCameraCard extends HTMLElement{
  constructor(){super();this.attachShadow({mode:"open"});this._live=false;}
- setConfig(config){if(!config.entity&&!config.snapshot_entity)throw new Error("entity richiesto");this._config=config;this._render();}
+ setConfig(config){if(!config.entity&&!config.snapshot_entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
  set hass(hass){this._hass=hass;this._render();}
  getCardSize(){return 4;}
  getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
@@ -75,6 +86,21 @@ class JarvisCameraCard extends HTMLElement{
  }
  _render(){
   if(!this._config)return;const c=this._config;
+  const voltId=c.battery_voltage_entity||(c.battery_entity?.startsWith("binary_sensor.")&&c.battery_entity.endsWith("_battery")
+   ?"sensor."+c.battery_entity.slice("binary_sensor.".length)+"_voltage":null);
+  const snapAge=c.snapshot_entity||c.entity;
+  const sig=jgSig([c,this._live,jgEntitiesSig(this._hass,
+   [c.entity,c.snapshot_entity,c.battery_entity,voltId,c.motion_entity,c.detection_entity]),
+   jgAgo(this._hass?.states[snapAge]?.last_updated),
+   jgAgo(this._hass?.states[c.motion_entity]?.last_changed)]);
+  if(sig===this._sig){
+   // Live attivo: aggiorna solo lo stream, senza toccare il DOM.
+   const stream=this.shadowRoot.querySelector("ha-camera-stream");
+   const live=this._hass?.states[c.entity||c.snapshot_entity];
+   if(stream&&live){stream.hass=this._hass;stream.stateObj=live;}
+   return;
+  }
+  this._sig=sig;
   const liveId=c.entity||c.snapshot_entity;
   const snapId=c.snapshot_entity||c.entity;
   const snap=this._hass?.states[snapId];
@@ -136,7 +162,7 @@ const JG_PRESET_LABELS={auto:"Auto",eco:"Eco",holiday:"Vacanza",manual:"Manuale"
  off:"Off",forced_off:"Forzato",none:"Nessuno",sleep:"Notte",comfort:"Comfort",away:"Fuori",home:"Casa"};
 class JarvisPresetChips extends HTMLElement{
  constructor(){super();this.attachShadow({mode:"open"});}
- setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._render();}
+ setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
  set hass(hass){this._hass=hass;this._render();}
  getCardSize(){return 3;}
  getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
@@ -162,6 +188,8 @@ class JarvisPresetChips extends HTMLElement{
  }
  _render(){
   if(!this._config)return;const c=this._config;
+  const sig=jgSig([c,jgEntitySig(this._hass,c.entity)]);
+  if(sig===this._sig)return;this._sig=sig;
   const s=this._hass?.states[c.entity];
   const name=c.name||s?.attributes.friendly_name||c.entity;
   const sub=c.subtitle||"";
@@ -266,13 +294,17 @@ class JarvisStatusCard extends HTMLElement{
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){
   if(!config.entity&&!config.entities&&!config.name)throw new Error("entity, entities o name richiesto");
-  this._config=config;this._render();
+  this._config=config;this._sig=null;this._render();
  }
  set hass(hass){this._hass=hass;this._render();}
  getCardSize(){return this._config?.layout==="vertical"?2:1;}
  getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
  _render(){
   if(!this._config)return;const c=this._config;
+  const rel=JSON.stringify(c).includes("{last_changed}");
+  const sig=jgSig([c,jgEntitiesSig(this._hass,[c.entity,...(c.entities||[])]),
+   rel?Math.floor(Date.now()/60000):null]);
+  if(sig===this._sig)return;this._sig=sig;
   const s=c.entity?this._hass?.states[c.entity]:undefined;
   const state=Array.isArray(c.entities)?jgAggregateState(this._hass,c.entities):(s?.state??"");
   const over=(c.state_map&&c.state_map[state])||{};
@@ -350,7 +382,7 @@ class JarvisChipsCard extends HTMLElement{
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){
   if(!Array.isArray(config.chips)||!config.chips.length)throw new Error("chips richiesto");
-  this._config=config;this._render();
+  this._config=config;this._sig=null;this._render();
  }
  set hass(hass){this._hass=hass;this._render();}
  getCardSize(){return 1;}
@@ -382,6 +414,10 @@ class JarvisChipsCard extends HTMLElement{
  }
  _render(){
   if(!this._config)return;const c=this._config;
+  const rel=JSON.stringify(c).includes("{last_changed}");
+  const sig=jgSig([c,jgEntitiesSig(this._hass,c.chips.map(ch=>ch.entity)),
+   rel?Math.floor(Date.now()/60000):null]);
+  if(sig===this._sig)return;this._sig=sig;
   const align=["start","center","end"].includes(c.alignment)?c.alignment:"center";
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
    ha-card{background:transparent;box-shadow:none;border:0;overflow:visible}
@@ -903,7 +939,7 @@ class JarvisLightCard extends HTMLElement{
 // alarm_control_panel, verifica e permessi restano lato HA.
 class JarvisAlarmCard extends HTMLElement{
  constructor(){super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._busy=false;this._err="";}
- setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._render();}
+ setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
  set hass(hass){this._hass=hass;this._render();}
  getCardSize(){return this._allowed().any?1:0;}
  _state(){return this._hass?.states[this._config?.entity];}
@@ -937,10 +973,13 @@ class JarvisAlarmCard extends HTMLElement{
  }
  _render(){
   if(!this._config)return;
+  if(this._open){this._syncModal();return;}
+  const sig=jgSig([this._config,jgEntitySig(this._hass,this._config.entity),
+   this._hass?.user?.id||null,!!this._hass?.user?.is_admin]);
+  if(sig===this._sig)return;this._sig=sig;
   const al=this._allowed();
   this.style.display=al.any?"":"none";
   if(!al.any){this.shadowRoot.innerHTML="";return;}
-  if(this._open){this._syncModal();return;}
   const s=this._state(),armed=this._armed(),act=this._action();
   const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
   const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
@@ -995,7 +1034,8 @@ class JarvisAlarmCard extends HTMLElement{
  }
  _closeModal(){
   this._open=false;this._code="";this._busy=false;
-  document.removeEventListener("keydown",this._esc);this._render();
+  document.removeEventListener("keydown",this._esc);
+  this._sig=null;this._render(); // forza rimozione modale dal DOM
  }
  _renderModal(){
   const act=this._act,arm=act==="arm";
@@ -1027,7 +1067,7 @@ class JarvisAlarmCard extends HTMLElement{
   this._syncModal();
  }
  _renderShell(){ // card sotto la modale, senza ricrearla a ogni hass update
-  const wasOpen=this._open;this._open=false;this._render();this._open=wasOpen;
+  const wasOpen=this._open;this._open=false;this._sig=null;this._render();this._open=wasOpen;
  }
  _syncModal(){
   const dots=this.shadowRoot.querySelector("#dots");if(!dots)return;
