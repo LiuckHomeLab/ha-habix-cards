@@ -946,8 +946,8 @@ class JarvisAlarmCard extends HTMLElement{
   const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
   const btn=act?`<button class="toggle ${act}" id="toggle">${act==="arm"?"Arma":"Disarma"}</button>`:"";
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
-   ha-card{display:flex;align-items:center;gap:12px;padding:14px 16px;${s?.state==="triggered"?"border:2px solid #ef5350":""}}
-   .shield{width:26px;flex:none;text-align:center;color:${color}}
+   ha-card{display:flex;align-items:center;gap:12px;padding:14px 16px}
+   .shield{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"background:#ef5350;color:#fff;border-radius:50%":""}}
    .shield ha-icon{--mdc-icon-size:22px}
    .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .st{font-weight:700;color:${color}}
