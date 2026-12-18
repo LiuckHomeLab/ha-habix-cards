@@ -895,6 +895,155 @@ class JarvisLightCard extends HTMLElement{
 }
 
 
+// ------------------------------------------------------------------ alarm
+// Card allarme compatta: una riga, unico pulsante Arma/Disarma che apre la
+// modale codice. Visibilita dai permessi esposti dall'entita (attributi
+// arm_users/disarm_users/default_admins, es. Fracarro Defender): chi non puo
+// ne armare ne disarmare non vede la card. Codice mai salvato: va al servizio
+// alarm_control_panel, verifica e permessi restano lato HA.
+class JarvisAlarmCard extends HTMLElement{
+ constructor(){super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._busy=false;this._err="";}
+ setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._render();}
+ set hass(hass){this._hass=hass;this._render();}
+ getCardSize(){return this._allowed().any?1:0;}
+ _state(){return this._hass?.states[this._config?.entity];}
+ _allowed(){
+  const a=this._state()?.attributes||{},u=this._hass?.user||{};
+  const inList=l=>Array.isArray(l)&&u.id&&l.includes(u.id);
+  const def=!!a.default_admins&&!!u.is_admin;
+  const arm=def||inList(a.arm_users),disarm=def||inList(a.disarm_users);
+  return{arm,disarm,any:arm||disarm};
+ }
+ _armed(){const s=this._state()?.state;return s&&s.startsWith("armed");}
+ _action(){ // azione proponibile ora, se permessa
+  const al=this._allowed();
+  if(this._armed())return al.disarm?"disarm":null;
+  return al.arm?"arm":null;
+ }
+ _label(){
+  const s=this._state()?.state;
+  return{disarmed:"Disarmato",armed_away:"Armato",armed_home:"Armato parziale",
+   armed_night:"Armato notte",armed_vacation:"Armato vacanza",arming:"Inserimento…",
+   disarming:"Disinserimento…",pending:"In attesa…",triggered:"ALLARME"}[s]||s||"—";
+ }
+ _detail(){
+  const a=this._state()?.attributes||{},parts=[];
+  if(Array.isArray(a.partitions)&&a.partitions.length){
+   const on=a.partitions.filter(p=>p.armed).map(p=>p.number);
+   parts.push(on.length?`Partizioni ${on.join("·")} inserite`:"Partizioni libere");
+  }
+  if(a.lines_total!=null)parts.push(a.lines_open?`${a.lines_open} linee aperte`:`${a.lines_total} linee chiuse`);
+  return parts.join(" · ");
+ }
+ _render(){
+  if(!this._config)return;
+  const al=this._allowed();
+  this.style.display=al.any?"":"none";
+  if(!al.any){this.shadowRoot.innerHTML="";return;}
+  if(this._open){this._syncModal();return;}
+  const s=this._state(),armed=this._armed(),act=this._action();
+  const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
+  const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
+  const btn=act?`<button class="toggle ${act}" id="toggle">${act==="arm"?"🔒 Arma":"🔓 Disarma"}</button>`:"";
+  this.shadowRoot.innerHTML=`<style>${JG_BASE}
+   ha-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid ${armed?"#a33b3b":"#2e7d4f"}}
+   .shield{width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:${armed?"rgba(244,67,54,.18)":"rgba(76,175,80,.18)"};color:${color}}
+   .shield ha-icon{--mdc-icon-size:24px}
+   .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .st{font-size:13px;font-weight:700;color:${color}}
+   .detail{color:var(--secondary-text-color,#9aa3b2);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .toggle{flex:none;border:0;border-radius:14px;padding:12px 16px;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+   .toggle.arm{background:#a33b3b}.toggle.disarm{background:#2e7d4f}
+   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998}
+   .sheet{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(360px,calc(100vw - 20px));z-index:9999;
+    background:var(--ha-card-background,var(--card-background-color,#20242c));color:var(--primary-text-color,#e8eaed);
+    border-radius:24px;padding:18px;text-align:center;box-shadow:0 12px 35px rgba(0,0,0,.6);box-sizing:border-box}
+   @media(min-width:700px){.sheet{bottom:auto;top:50%;transform:translate(-50%,-50%)}}
+   .sheet h3{margin:0 0 2px;font-size:17px}.sheet p{margin:0 0 8px;color:var(--secondary-text-color,#9aa3b2);font-size:13px}
+   .dots{letter-spacing:10px;font-size:24px;min-height:34px;color:#8ab4f8}
+   .dots.err{color:#f28b82;animation:shake .35s}
+   @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+   .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+   .pad button{background:rgba(127,140,160,.18);color:inherit;border:0;border-radius:14px;padding:14px;font-size:18px;cursor:pointer}
+   .pad button:active{background:rgba(127,140,160,.35)}
+   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+   .row button{border:0;border-radius:14px;padding:14px;font-weight:700;font-size:15px;cursor:pointer}
+   .cancel{background:rgba(127,140,160,.18);color:inherit}.confirm{color:#fff}
+   .confirm.arm{background:#a33b3b}.confirm.disarm{background:#2e7d4f}
+   .confirm:disabled{opacity:.5}
+   .msg{min-height:18px;font-size:12px;color:#fdd663;margin-top:8px}
+  </style>
+  <ha-card>
+   <div class="shield"><ha-icon icon="${armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
+   <div class="info"><div class="name">${jgEsc(name)}</div>
+    <div class="st">${jgEsc(this._label())}</div>
+    ${this._detail()?`<div class="detail">${jgEsc(this._detail())}</div>`:""}</div>
+   ${btn}
+  </ha-card><div id="modal"></div>`;
+  this.shadowRoot.querySelector("#toggle")?.addEventListener("click",()=>this._openModal());
+ }
+ _openModal(){
+  this._act=this._action();if(!this._act)return;
+  this._code="";this._err="";this._open=true;this._renderModal();
+  this._esc=e=>{if(e.key==="Escape")this._closeModal();};
+  document.addEventListener("keydown",this._esc);
+ }
+ _closeModal(){
+  this._open=false;this._code="";this._busy=false;
+  document.removeEventListener("keydown",this._esc);this._render();
+ }
+ _renderModal(){
+  const act=this._act,arm=act==="arm";
+  const keys=["1","2","3","4","5","6","7","8","9","","0","⌫"];
+  this._renderShell();
+  const modal=this.shadowRoot.querySelector("#modal");
+  modal.innerHTML=`<div class="backdrop" id="backdrop"></div>
+  <div class="sheet" role="dialog" aria-label="${arm?"Armare":"Disarmare"} l'allarme">
+   <h3>${arm?"Armare l'allarme?":"Disarmare l'allarme?"}</h3>
+   <p>Inserisci il codice utente</p>
+   <div class="dots" id="dots"></div>
+   <div class="pad">${keys.map(k=>`<button data-k="${k}" ${k?"":"disabled style='visibility:hidden'"}>${k}</button>`).join("")}</div>
+   <div class="row"><button class="cancel" id="cancel">Annulla</button>
+   <button class="confirm ${act}" id="confirm">${arm?"🔒 Arma":"🔓 Disarma"}</button></div>
+   <div class="msg" id="msg"></div>
+  </div>`;
+  modal.querySelector("#backdrop").addEventListener("click",()=>this._closeModal());
+  modal.querySelector("#cancel").addEventListener("click",()=>this._closeModal());
+  modal.querySelector("#confirm").addEventListener("click",()=>this._confirm());
+  modal.querySelectorAll(".pad button[data-k]").forEach(b=>b.addEventListener("click",()=>{
+   const k=b.dataset.k;if(!k||this._busy)return;
+   this._code=k==="⌫"?this._code.slice(0,-1):(this._code+k).slice(0,12);
+   this._err="";this._syncModal();
+  }));
+  this._syncModal();
+ }
+ _renderShell(){ // card sotto la modale, senza ricrearla a ogni hass update
+  const wasOpen=this._open;this._open=false;this._render();this._open=wasOpen;
+ }
+ _syncModal(){
+  const dots=this.shadowRoot.querySelector("#dots");if(!dots)return;
+  dots.textContent=this._code?"●".repeat(this._code.length):"○○○○";
+  dots.classList.toggle("err",!!this._err);
+  const msg=this.shadowRoot.querySelector("#msg");if(msg)msg.textContent=this._err;
+  const confirm=this.shadowRoot.querySelector("#confirm");
+  if(confirm)confirm.disabled=this._busy||!this._code;
+ }
+ async _confirm(){
+  if(this._busy||!this._code)return;
+  this._busy=true;this._err="";this._syncModal();
+  const service=this._act==="arm"?"alarm_arm_away":"alarm_disarm";
+  try{
+   await this._hass.callService("alarm_control_panel",service,
+    {entity_id:this._config.entity,code:this._code});
+   this._closeModal();
+  }catch(e){
+   this._busy=false;this._code="";
+   this._err=(e&&e.message)||"Comando non riuscito";
+   this._syncModal();
+  }
+ }
+}
+
 try{ if(!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card",JarvisCameraCard); }catch(e){}
 try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips",JarvisPresetChips); }catch(e){}
 try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
@@ -902,6 +1051,7 @@ try{ if(!customElements.get("jarvis-chips-card")) customElements.define("jarvis-
 try{ if(!customElements.get("jarvis-tabs-card")) customElements.define("jarvis-tabs-card",JarvisTabsCard); }catch(e){}
 try{ if(!customElements.get("jarvis-grid-card")) customElements.define("jarvis-grid-card",JarvisGridCard); }catch(e){}
 try{ if(!customElements.get("jarvis-light-card")) customElements.define("jarvis-light-card",JarvisLightCard); }catch(e){}
+try{ if(!customElements.get("jarvis-alarm-card")) customElements.define("jarvis-alarm-card",JarvisAlarmCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
  {type:"jarvis-camera-card",name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
@@ -911,4 +1061,5 @@ window.customCards.push(
  {type:"jarvis-tabs-card",name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
  {type:"jarvis-grid-card",name:"Jarvis Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
  {type:"jarvis-light-card",name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
+ {type:"jarvis-alarm-card",name:"Jarvis Alarm",description:"Allarme compatto, modale codice, nascosta ai non autorizzati"},
 );
