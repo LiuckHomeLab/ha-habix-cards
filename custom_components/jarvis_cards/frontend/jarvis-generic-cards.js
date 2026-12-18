@@ -930,7 +930,7 @@ class JarvisAlarmCard extends HTMLElement{
   const a=this._state()?.attributes||{},parts=[];
   if(Array.isArray(a.partitions)&&a.partitions.length){
    const on=a.partitions.filter(p=>p.armed).map(p=>p.number);
-   parts.push(on.length?`Partizioni ${on.join("·")} inserite`:"Partizioni libere");
+   parts.push(on.length?`partizioni ${on.join("·")}`:"partizioni libere");
   }
   if(a.lines_total!=null)parts.push(a.lines_open?`${a.lines_open} linee aperte`:`${a.lines_total} linee chiuse`);
   return parts.join(" · ");
@@ -944,16 +944,18 @@ class JarvisAlarmCard extends HTMLElement{
   const s=this._state(),armed=this._armed(),act=this._action();
   const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
   const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
-  const btn=act?`<button class="toggle ${act}" id="toggle">${act==="arm"?"🔒 Arma":"🔓 Disarma"}</button>`:"";
+  const btn=act?`<button class="toggle ${act}" id="toggle">${act==="arm"?"Arma":"Disarma"}</button>`:"";
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
-   ha-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid ${armed?"#a33b3b":"#2e7d4f"}}
-   .shield{width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:${armed?"rgba(244,67,54,.18)":"rgba(76,175,80,.18)"};color:${color}}
-   .shield ha-icon{--mdc-icon-size:24px}
-   .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-   .st{font-size:13px;font-weight:700;color:${color}}
-   .detail{color:var(--secondary-text-color,#9aa3b2);font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-   .toggle{flex:none;border:0;border-radius:14px;padding:12px 16px;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
-   .toggle.arm{background:#a33b3b}.toggle.disarm{background:#2e7d4f}
+   ha-card{display:flex;align-items:center;gap:12px;padding:14px 16px;${s?.state==="triggered"?"border:2px solid #ef5350":""}}
+   .shield{width:26px;flex:none;text-align:center;color:${color}}
+   .shield ha-icon{--mdc-icon-size:22px}
+   .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .st{font-weight:700;color:${color}}
+   .detail{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .toggle{flex:none;border-radius:999px;padding:8px 14px;background:transparent;font-weight:700;font-size:13px;cursor:pointer}
+   .toggle.arm{border:1px solid rgba(242,139,130,.55);color:#f28b82}
+   .toggle.disarm{border:1px solid rgba(129,201,149,.55);color:#81c995}
+   .toggle:active{background:rgba(127,140,160,.18)}
    .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998}
    .sheet{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(360px,calc(100vw - 20px));z-index:9999;
     background:var(--ha-card-background,var(--card-background-color,#20242c));color:var(--primary-text-color,#e8eaed);
@@ -974,10 +976,9 @@ class JarvisAlarmCard extends HTMLElement{
    .msg{min-height:18px;font-size:12px;color:#fdd663;margin-top:8px}
   </style>
   <ha-card>
-   <div class="shield"><ha-icon icon="${armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
+   <div class="shield"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
    <div class="info"><div class="name">${jgEsc(name)}</div>
-    <div class="st">${jgEsc(this._label())}</div>
-    ${this._detail()?`<div class="detail">${jgEsc(this._detail())}</div>`:""}</div>
+    <div class="detail"><span class="st">${jgEsc(this._label())}</span>${this._detail()?` · ${jgEsc(this._detail())}`:""}</div></div>
    ${btn}
   </ha-card><div id="modal"></div>`;
   this.shadowRoot.querySelector("#toggle")?.addEventListener("click",()=>this._openModal());
