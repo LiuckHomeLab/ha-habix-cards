@@ -486,7 +486,16 @@ class JarvisPersonCard extends HTMLElement {
     const label = !s ? "—" : home ? "Casa" : s.state === "not_home" ? "Fuori casa" : s.state;
     const pic = c.use_entity_picture !== false && s?.attributes.entity_picture;
     const initials = name.split(/\s+/).map((w) => w[0]).slice(0,2).join("").toUpperCase();
+    // Cognome (ultima parola) in span dedicato: se la card è stretta va
+    // a capo per tutte le persone affiancate, così restano simmetriche
+    // anche quando un nome più corto starebbe su una riga sola.
+    const words = String(name).trim().split(/\s+/);
+    const nameHtml = words.length > 1
+      ? `${jcEsc(words.slice(0,-1).join(" "))} <span class="surname">${jcEsc(words[words.length-1])}</span>`
+      : jcEsc(name);
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
+      :host{container-type:inline-size}
+      @container (max-width:230px){ .surname{display:block} }
       .person{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;position:relative}
       .avatar{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
         background:var(--secondary-background-color,#39404f);font-weight:700;overflow:hidden}
@@ -503,7 +512,7 @@ class JarvisPersonCard extends HTMLElement {
     <ha-card><div class="person">
       <div class="avatar">${pic ? `<img src="${jcEsc(pic)}" alt="">` : jcEsc(initials)}</div>
       <span class="badge"><ha-icon icon="${home ? "mdi:home-variant" : "mdi:home-minus"}"></ha-icon></span>
-      <div><b>${jcEsc(name)}</b><small>${jcEsc(label)}</small></div>
+      <div><b>${nameHtml}</b><small>${jcEsc(label)}</small></div>
     </div></ha-card>`;
     this.shadowRoot.querySelector(".person").addEventListener("click", () => jcMoreInfo(this, c.entity));
   }
