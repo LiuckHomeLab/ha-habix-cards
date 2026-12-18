@@ -937,10 +937,40 @@ class JarvisLightCard extends HTMLElement{
 // arm_users/disarm_users/default_admins, es. Fracarro Defender): chi non puo
 // ne armare ne disarmare non vede la card. Codice mai salvato: va al servizio
 // alarm_control_panel, verifica e permessi restano lato HA.
+// Apertura da notifica/link: ?jarvis-alarm=<entity_id> (o =1) apre subito la
+// modale dell'azione disponibile e rimuove il parametro, cosi chiudendola o
+// ricaricando la pagina non si riapre.
 class JarvisAlarmCard extends HTMLElement{
- constructor(){super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._busy=false;this._err="";}
- setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
- set hass(hass){this._hass=hass;this._render();}
+ constructor(){
+  super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._busy=false;this._err="";
+  this._urlHandler=()=>this._maybeOpenFromUrl();
+ }
+ connectedCallback(){
+  window.addEventListener("location-changed",this._urlHandler);
+  window.addEventListener("popstate",this._urlHandler);
+  this._maybeOpenFromUrl();
+ }
+ disconnectedCallback(){
+  window.removeEventListener("location-changed",this._urlHandler);
+  window.removeEventListener("popstate",this._urlHandler);
+ }
+ setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();this._maybeOpenFromUrl();}
+ set hass(hass){this._hass=hass;this._render();this._maybeOpenFromUrl();}
+ _maybeOpenFromUrl(){
+  if(this._open||!this._config?.entity||!this._hass)return;
+  let value;
+  try{value=new URLSearchParams(window.location.search).get("jarvis-alarm");}
+  catch(e){return;}
+  if(!value||(value!=="1"&&value!==this._config.entity))return;
+  if(!this._state())return; // stato non ancora arrivato: riprova al prossimo hass
+  const action=this._action();
+  try{
+   const url=new URL(window.location.href);
+   url.searchParams.delete("jarvis-alarm");
+   history.replaceState(history.state,"",url.pathname+url.search+url.hash);
+  }catch(e){}
+  if(action)this._openModal();
+ }
  getCardSize(){return this._allowed().any?1:0;}
  _state(){return this._hass?.states[this._config?.entity];}
  _allowed(){
@@ -953,7 +983,7 @@ class JarvisAlarmCard extends HTMLElement{
  _armed(){const s=this._state()?.state;return s&&s.startsWith("armed");}
  _action(){ // azione proponibile ora, se permessa
   const al=this._allowed();
-  if(this._armed())return al.disarm?"disarm":null;
+  if(this._armed()||this._state()?.state==="triggered")return al.disarm?"disarm":null;
   return al.arm?"arm":null;
  }
  _label(){
