@@ -163,6 +163,23 @@ class JarvisShoppingCard extends HTMLElement{
     return sec.items.map(([name,icon,score])=>({name,icon,color:sec.color,section:sec.name}))
       .sort((a,b)=>a.name.localeCompare(b.name,"it"));
   }
+  _changeCategory(delta){
+    const total=JS_CATALOG.length+1; // 13 categorie + "Tuoi articoli"
+    const cur=this._cat==="tuoi"?JS_CATALOG.length:(this._cat??0);
+    const next=(cur+delta+total)%total;
+    this._cat=next===JS_CATALOG.length?"tuoi":next;
+    this._search="";
+    const search=this.shadowRoot.querySelector("#catSearch");
+    if(search)search.value="";
+    this._renderCatalog();
+    const body=this.shadowRoot.querySelector("#catBody");
+    if(body){body.scrollTop=0;
+      body.classList.remove("swipe-next","swipe-prev");
+      void body.offsetWidth; // riavvia l'animazione
+      body.classList.add(delta>0?"swipe-next":"swipe-prev");}
+    this.shadowRoot.querySelector("#catChips .chip.sel")
+      ?.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});
+  }
   _renderCatalog(){
     const sheet=this.shadowRoot.querySelector("#sheet");
     if(!sheet||!sheet.classList.contains("open"))return;
@@ -188,7 +205,9 @@ class JarvisShoppingCard extends HTMLElement{
     }
     this.shadowRoot.querySelector("#catBody").innerHTML=html||`<div class="noRes">Nessun articolo trovato</div>`;
     this.shadowRoot.querySelectorAll(".catTile").forEach(b=>
-      b.addEventListener("click",()=>this._add(b.dataset.name)));
+      b.addEventListener("click",()=>{
+        if(Date.now()<(this._suppressCatClickUntil||0))return; // era uno swipe
+        this._add(b.dataset.name);}));
     const rail=this.shadowRoot.querySelector("#azRail");
     rail.innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(L=>
       `<button data-l="${L}">${L}</button>`).join("");
@@ -265,13 +284,18 @@ class JarvisShoppingCard extends HTMLElement{
       color:var(--secondary-text-color,#9aa3b2)}
     .chip.sel{background:#ffc107;color:#1c1c1e}
     .catWrap{position:relative;flex:1;display:flex;min-height:0}
-    .catBody{flex:1;overflow-y:auto;padding:0 34px 30px 16px}
+    .catBody{flex:1;overflow-y:auto;padding:0 34px 30px 16px;touch-action:pan-y}
+    .catBody.swipe-next{animation:catInNext .22s ease}
+    .catBody.swipe-prev{animation:catInPrev .22s ease}
+    @keyframes catInNext{from{transform:translateX(36px);opacity:.35}to{transform:none;opacity:1}}
+    @keyframes catInPrev{from{transform:translateX(-36px);opacity:.35}to{transform:none;opacity:1}}
     .letterHead{font-size:15px;font-weight:800;color:#ffc107;margin:16px 2px 8px}
     .catGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
     @media(max-width:380px){.catGrid{grid-template-columns:repeat(3,1fr)}}
     .catTile{position:relative;border:0;cursor:pointer;border-radius:16px;padding:12px 3px 9px;
       min-height:86px;background:var(--secondary-background-color,#2c2c2e);color:inherit;
-      display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent}
+      display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent;
+      touch-action:pan-y;-webkit-user-select:none;user-select:none}
     .catTile:active{transform:scale(.93)}
     .catTile .ico{font-size:28px;line-height:1.15}
     .catTile .name{margin-top:5px;font-size:12px;font-weight:700;line-height:1.15;text-align:center}
@@ -308,7 +332,7 @@ class JarvisShoppingCard extends HTMLElement{
     </ha-card>
     <div class="sheet" id="sheet"><div class="sheetInner">
       <div class="sheetHead"><button class="backBtn" id="closeCatalog">‹</button>
-        <div><h2>Catalogo</h2><div class="sub">Tocca per aggiungere alla lista</div></div>
+        <div><h2>Catalogo</h2><div class="sub">Tocca per aggiungere · scorri ↔ per categoria</div></div>
         <div class="count" id="catCount"></div></div>
       <div class="searchbar"><span>🔎</span>
         <input id="catSearch" type="search" placeholder="Cerca articolo…" autocomplete="off"></div>
@@ -326,6 +350,20 @@ class JarvisShoppingCard extends HTMLElement{
       q("#sheet").classList.add("open");this._renderCatalog();});
     q("#closeCatalog").addEventListener("click",()=>q("#sheet").classList.remove("open"));
     q("#catSearch").addEventListener("input",e=>{this._search=e.target.value;this._renderCatalog();});
+    // Swipe orizzontale sulla griglia: sinistra = categoria successiva,
+    // destra = precedente. touch-action:pan-y lascia lo scroll verticale
+    // al browser e ci consegna il gesto orizzontale.
+    const catBody=q("#catBody"); let swipe=null;
+    catBody.addEventListener("pointerdown",e=>{
+      swipe={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()};});
+    catBody.addEventListener("pointerup",e=>{
+      if(!swipe||e.pointerId!==swipe.id)return;
+      const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y,dt=Date.now()-swipe.t;
+      swipe=null;
+      if(Math.abs(dx)>=55&&Math.abs(dx)>Math.abs(dy)*1.6&&dt<700){
+        this._suppressCatClickUntil=Date.now()+450;
+        this._changeCategory(dx<0?1:-1);}});
+    catBody.addEventListener("pointercancel",()=>{swipe=null;});
     q("#shoppingBtn").addEventListener("click",async()=>{
       try{await this._hass.callService("bring","send_message",
         {message:"going_shopping"},{entity_id:this._config.entity});
