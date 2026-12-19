@@ -65,11 +65,15 @@ class JarvisShoppingCard extends HTMLElement{
     return{entity:todo||"todo.casa"};}
   constructor(){super();this.attachShadow({mode:"open"});this._items=null;this._cat=null;this._search="";
     this._assocLoaded=false;this._assocSource=null;this._assocVersion=0;this._modalItem=null;
-    this._optQty=1;this._optIcons=[];}
+    this._optQty=1;this._optIcons=[];
+    this._history={};this._barcodes={};this._historyLoaded=false;this._historySource=null;
+    this._scanStream=null;this._scanTimer=null;this._barcodeCode="";}
   setConfig(config){this._config={entity:"todo.casa",...config};this._built=false;this._items=null;
-    this._sig=null;this._assocLoaded=false;this._render();this._fetch();this._loadAssociations();}
+    this._sig=null;this._assocLoaded=false;this._historyLoaded=false;
+    this._render();this._fetch();this._loadAssociations();this._loadHistory();}
   set hass(hass){this._hass=hass;
     if(!this._assocLoaded)this._loadAssociations();
+    if(!this._historyLoaded)this._loadHistory();
     const st=hass?.states[this._config?.entity];
     if(st&&st.last_updated!==this._seen){this._seen=st.last_updated;this._fetch();}
     this._render();}
@@ -151,6 +155,58 @@ class JarvisShoppingCard extends HTMLElement{
     catch(e){this._assocSource="local";}
     this._render();
   }
+  // Storico acquisti osservati + associazioni codice->prodotto, lato HA
+  // (Store dell'integrazione). Fallback localStorage se il backend è
+  // vecchio: ricorrenti/previsione restano sul dispositivo, dichiarato
+  // in sezione. Gli "Ultimi acquisti" senza data non vengono retrodatati.
+  _localHistoryMirror(){
+    try{localStorage.setItem("jarvis-shopping-history",
+      JSON.stringify({history:this._history,barcodes:this._barcodes}));}catch(e){}
+  }
+  async _loadHistory(){
+    if(this._historyLoaded||!this._hass)return;
+    this._historyLoaded=true;
+    try{
+      const resp=await this._hass.callWS({type:"jarvis_cards/shopping_history/get"});
+      this._history=(resp&&resp.history)||{};
+      this._barcodes=(resp&&resp.barcodes)||{};
+      this._historySource="ha";
+    }catch(e){
+      try{const local=JSON.parse(localStorage.getItem("jarvis-shopping-history")||"{}");
+        this._history=local.history||{};this._barcodes=local.barcodes||{};
+      }catch(err){this._history={};this._barcodes={};}
+      this._historySource="local";
+    }
+    this._localHistoryMirror();this._sig=null;this._render();
+  }
+  async _recordEvent(name,event){
+    const key=jsNorm(name);if(!key)return;
+    // Ottimistico locale con ora del dispositivo solo per la UI immediata;
+    // il timestamp che resta è quello del server nella risposta.
+    try{
+      const resp=await this._hass.callWS({type:"jarvis_cards/shopping_history/record",
+        name,event});
+      if(resp?.product)this._history[key]=resp.product;
+      this._historySource="ha";
+    }catch(e){
+      const rec=this._history[key]||{name,purchases:[],added:[]};
+      rec.name=name;
+      rec[event==="added"?"added":"purchases"].push(new Date().toISOString());
+      this._history[key]=rec;this._historySource="local";
+    }
+    this._localHistoryMirror();this._sig=null;this._render();
+  }
+  async _saveBarcode(code,name){
+    this._barcodes[code]={name};
+    this._localHistoryMirror();
+    try{
+      const resp=await this._hass.callWS({type:"jarvis_cards/shopping_barcode/set",
+        code,name});
+      if(resp?.barcode)this._barcodes[resp.code||code]=resp.barcode;
+      this._historySource="ha";
+    }catch(e){this._historySource="local";}
+    this._localHistoryMirror();
+  }
   async _svc(service,data){
     try{await this._hass.callService("todo",service,{entity_id:this._config.entity,...data});}
     catch(e){this._toast("⚠️ "+((e&&e.message)||"Comando non riuscito"));}
@@ -165,13 +221,18 @@ class JarvisShoppingCard extends HTMLElement{
   async _toggle(item){
     const done=item.status==="completed";
     await this._svc("update_item",{item:item.uid||item.summary,status:done?"needs_action":"completed"});
+    // Solo il passaggio a "comprato" osservato qui alimenta lo storico:
+    // acquisti segnati altrove (app Bring, altri client) non hanno data
+    // per noi e la previsione dichiara questa base.
+    if(!done)void this._recordEvent(item.summary,"purchased");
     this._toast(done?`↩️ ${item.summary} rimesso in lista`:`✅ ${item.summary} comprato`);
   }
   async _add(raw){
     const name=String(raw||"").trim(); if(!name)return;
     const existing=this._find(name)||(()=>{const p=jsPredict(name);
       return p&&jsNorm(p.name)===jsNorm(name)?this._find(p.name):null;})();
-    if(existing){if(existing.status==="completed")await this._toggle(existing);
+    if(existing){if(existing.status==="completed"){await this._toggle(existing);
+        void this._recordEvent(existing.summary,"added");}
       else this._toast(`🛒 ${existing.summary} è già in lista`);return;}
     const p=jsPredict(name);
     const final=(p&&jsNorm(p.name)===jsNorm(name))?p.name:name;
@@ -179,6 +240,7 @@ class JarvisShoppingCard extends HTMLElement{
       void this._saveAssociation(final,p.icon,p.section,p.color,
         jsNorm(p.name)===jsNorm(final)?null:p.name);
     await this._svc("add_item",{item:final});
+    void this._recordEvent(final,"added");
     this._toast(`➕ ${final} aggiunto`);
   }
   _tile(item,done){
@@ -196,7 +258,7 @@ class JarvisShoppingCard extends HTMLElement{
     // cat/search esclusi: il catalogo si aggiorna da sé (swipe/ricerca) e
     // includerli ricostruirebbe la griglia catalogo perdendo lo scroll.
     const sig=JSON.stringify([this._config,title,this._items,this._err,
-      this._assocVersion]);
+      this._assocVersion,this._history,this._barcodes,this._historySource]);
     if(sig===this._sig)return;this._sig=sig;
     const q=s=>this.shadowRoot.querySelector(s);
     q(".title").textContent=title;
@@ -209,7 +271,221 @@ class JarvisShoppingCard extends HTMLElement{
     q("#doneGrid").innerHTML=done.length?done.map(i=>this._tile(i,true)).join("")
       :`<div class="empty">Niente ancora</div>`;
     q("#doneSection").style.display=this._config.show_completed===false?"none":"";
+    const bcBtn=q("#openBarcode");
+    if(bcBtn)bcBtn.style.display=this._config.show_barcode===false?"none":"";
+    this._renderRecurring();
     this._bindTiles(); this._renderCatalog();
+  }
+  _insights(){return globalThis.JarvisShoppingInsights||null;}
+  _forecastMeta(item){
+    const f=item.forecast;
+    const freq=item.purchases
+      ?`comprato ${item.purchases} volt${item.purchases===1?"a":"e"}`
+      :"dagli ultimi acquisti";
+    if(this._config.show_forecast===false)
+      return item.purchases?freq:`${freq} · frequenza non ancora osservata`;
+    if(f.confidence==="insufficiente")
+      return item.purchases
+        ?`${freq} · previsione: storico insufficiente (${f.reason})`
+        :`${freq} · frequenza e previsione da osservare`;
+    const when=f.daysUntil<0?`previsto ${-f.daysUntil} gg fa`
+      :f.daysUntil===0?"previsto oggi"
+      :`previsto tra ${f.daysUntil} gg`;
+    return `${freq} · ogni ~${Math.round(f.intervalDays)} gg · ${when}`+
+      ` · confidenza ${f.confidence}`;
+  }
+  _renderRecurring(){
+    const section=this.shadowRoot.querySelector("#recurringSection");
+    if(!section)return;
+    const insights=this._insights();
+    if(!insights&&!this._insightsRetried){
+      // File insights caricato dopo la card: un solo nuovo tentativo.
+      this._insightsRetried=true;
+      setTimeout(()=>{this._sig=null;this._render();},600);}
+    const show=this._config.show_recurring!==false&&insights&&this._items;
+    const items=show?insights.recurring(this._history,
+      this._done().map(i=>i.summary),this._active().map(i=>i.summary),
+      Date.now(),this._config.recurring_limit||8):[];
+    section.style.display=items.length?"":"none";
+    if(!items.length)return;
+    const list=this.shadowRoot.querySelector("#recurringList");
+    list.innerHTML=items.map(item=>{
+      const{icon,color}=jsLook(item.name);
+      const due=item.forecast.daysUntil!==null&&item.forecast.daysUntil<=0
+        &&this._config.show_forecast!==false;
+      return`<button class="recRow${due?" due":""}" data-name="${jsEsc(item.name)}"
+        title="Tocca per rimettere in lista">
+        <span class="recIco" style="background:${color}">${jsIconHtml(icon)}</span>
+        <span class="recText"><b>${jsEsc(item.name)}</b>
+        <small>${jsEsc(this._forecastMeta(item))}</small></span>
+        <span class="recAdd">+</span></button>`;}).join("");
+    list.querySelectorAll(".recRow").forEach(b=>b.addEventListener("click",
+      ()=>this._add(b.dataset.name)));
+    this.shadowRoot.querySelector("#recurringNote").textContent=
+      (this._historySource==="local"
+        ?"Storico su questo telefono (backend non raggiungibile). "
+        :"")+
+      "Previsione solo dagli acquisti segnati comprati in questa card: "+
+      "quelli segnati altrove non hanno data per noi.";
+  }
+  // --- Codice a barre ---------------------------------------------------
+  // Scansione vera solo dove il browser/WebView espone BarcodeDetector +
+  // camera in contesto sicuro (in genere Chrome/Android WebView; Safari
+  // e app iOS WKWebView non espongono BarcodeDetector). Altrove niente
+  // finta scansione: si dichiara il limite e resta l'inserimento manuale
+  // del codice, con associazioni codice->prodotto ricordate lato HA.
+  _barcodeCapability(){
+    const insights=this._insights();
+    if(insights)return insights.barcodeCapability(window);
+    return{scan:false,reasons:["modulo insights non caricato"]};
+  }
+  _bcSetStatus(text){
+    const el=this.shadowRoot.querySelector("#bcStatus");
+    if(el)el.textContent=text;
+  }
+  _openBarcode(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    this._barcodeCode="";
+    q("#bcCode").value="";q("#bcName").value="";
+    q("#bcNameRow").style.display="none";
+    q("#bcVideoWrap").style.display="none";
+    const cap=this._barcodeCapability();
+    q("#bcScanBtn").style.display=cap.scan?"":"none";
+    this._bcSetStatus(cap.scan
+      ?"Scansione disponibile in questo browser: avvia la camera, oppure scrivi il codice."
+      :"Scansione camera non disponibile qui ("+cap.reasons.join("; ")+
+       "). Scrivi il codice a barre: lo ricorderò per questo prodotto.");
+    q("#bcBackdrop").classList.add("open");
+    setTimeout(()=>q("#bcCode").focus(),60);
+  }
+  _closeBarcode(){
+    this._stopScan();
+    this.shadowRoot.querySelector("#bcBackdrop")?.classList.remove("open");
+  }
+  _stopScan(){
+    if(this._scanTimer){clearInterval(this._scanTimer);this._scanTimer=null;}
+    if(this._scanStream){
+      this._scanStream.getTracks().forEach(track=>track.stop());
+      this._scanStream=null;}
+    const video=this.shadowRoot.querySelector("#bcVideo");
+    if(video)video.srcObject=null;
+    const wrap=this.shadowRoot.querySelector("#bcVideoWrap");
+    if(wrap)wrap.style.display="none";
+  }
+  async _startScan(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const cap=this._barcodeCapability();
+    if(!cap.scan){this._bcSetStatus("Scansione non disponibile: "+cap.reasons.join("; "));return;}
+    try{
+      let formats=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf"];
+      if(typeof BarcodeDetector.getSupportedFormats==="function"){
+        const supported=await BarcodeDetector.getSupportedFormats();
+        formats=formats.filter(f=>supported.includes(f));
+        if(!formats.length)throw new Error("nessun formato barcode supportato");
+      }
+      const detector=new BarcodeDetector({formats});
+      this._scanStream=await navigator.mediaDevices.getUserMedia(
+        {video:{facingMode:"environment"},audio:false});
+      const video=q("#bcVideo");
+      video.srcObject=this._scanStream;
+      q("#bcVideoWrap").style.display="";
+      await video.play();
+      this._bcSetStatus("Inquadra il codice a barre…");
+      this._scanTimer=setInterval(async()=>{
+        if(!this._scanStream)return;
+        try{
+          const codes=await detector.detect(video);
+          const raw=codes&&codes[0]&&codes[0].rawValue;
+          if(raw){this._stopScan();this._handleBarcode(raw);}
+        }catch(e){/* frame non decodificabile: riprova al prossimo */}
+      },250);
+    }catch(e){
+      this._stopScan();
+      this._bcSetStatus("Camera non avviata ("+((e&&e.message)||e)+
+        "). Controlla permesso camera e HTTPS, oppure scrivi il codice.");
+    }
+  }
+  async _handleBarcode(raw){
+    const insights=this._insights();
+    const code=insights?insights.normalizeBarcode(raw):String(raw||"").trim();
+    const q=s=>this.shadowRoot.querySelector(s);
+    if(!code){
+      this._bcSetStatus("Codice non valido: servono 8, 12, 13 o 14 cifre (EAN/UPC) oppure un Code 128 breve.");
+      return;}
+    this._barcodeCode=code;
+    q("#bcCode").value=code;
+    const known=this._barcodes[code];
+    if(known?.name){
+      this._closeBarcode();
+      await this._add(known.name);
+      this._toast(`📷 ${known.name} aggiunto dal codice`);
+      return;}
+    q("#bcNameRow").style.display="";
+    q("#bcName").value="";
+    if(this._config.barcode_lookup===true){
+      this._bcSetStatus(`Codice ${code} sconosciuto: cerco su Open Food Facts…`);
+      const found=await this._lookupBarcode(code);
+      if(found){
+        q("#bcName").value=found;
+        this._bcSetStatus(`Trovato online: «${found}». Controlla il nome e conferma: lo associo al codice.`);
+        return;}
+      this._bcSetStatus(`Codice ${code} non trovato online. Scrivi il nome del prodotto: lo associo al codice per le prossime volte.`);
+    }else{
+      this._bcSetStatus(`Codice ${code} sconosciuto. Scrivi il nome del prodotto: lo associo al codice per le prossime volte. (Ricerca online disattivata: si abilita nell'editor della card.)`);
+    }
+    setTimeout(()=>q("#bcName").focus(),60);
+  }
+  async _lookupBarcode(code){
+    // Solo su opt-in (barcode_lookup): invia il solo codice, nessun dato
+    // personale. Database aperti alimenti/beauty/animali, stessa API.
+    const hosts=["world.openfoodfacts.org","world.openbeautyfacts.org",
+      "world.openpetfoodfacts.org"];
+    for(const host of hosts){
+      try{
+        const ctrl=new AbortController();
+        const timer=setTimeout(()=>ctrl.abort(),6000);
+        const resp=await fetch(
+          `https://${host}/api/v2/product/${encodeURIComponent(code)}`+
+          "?fields=product_name,product_name_it,brands,code",
+          {signal:ctrl.signal,headers:{Accept:"application/json"}});
+        clearTimeout(timer);
+        if(!resp.ok)continue;
+        const data=await resp.json();
+        const product=data&&data.product;
+        if(!product||data.status===0)continue;
+        const name=String(product.product_name_it||product.product_name||"").trim();
+        if(!name)continue;
+        const brand=String(product.brands||"").split(",")[0].trim();
+        return brand&&!jsNorm(name).includes(jsNorm(brand))
+          ?`${name} ${brand}`.slice(0,80):name.slice(0,80);
+      }catch(e){/* host non raggiungibile/CORS: prova il prossimo, poi manuale */}
+    }
+    return null;
+  }
+  async _confirmBarcodeName(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const name=q("#bcName").value.trim();
+    if(!this._barcodeCode){this._bcSetStatus("Prima inserisci o scansiona un codice.");return;}
+    if(!name){this._bcSetStatus("Scrivi il nome del prodotto da associare al codice.");return;}
+    await this._saveBarcode(this._barcodeCode,name);
+    this._closeBarcode();
+    await this._add(name);
+    this._toast(`📷 ${name} associato al codice e aggiunto`);
+  }
+  _bindBarcode(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const backdrop=q("#bcBackdrop");
+    if(!backdrop)return;
+    q("#openBarcode")?.addEventListener("click",()=>this._openBarcode());
+    backdrop.addEventListener("click",e=>{if(e.target===backdrop)this._closeBarcode();});
+    q("#bcClose").addEventListener("click",()=>this._closeBarcode());
+    q("#bcScanBtn").addEventListener("click",()=>this._startScan());
+    q("#bcSearchBtn").addEventListener("click",()=>this._handleBarcode(q("#bcCode").value));
+    q("#bcCode").addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();this._handleBarcode(q("#bcCode").value);}});
+    q("#bcConfirmBtn").addEventListener("click",()=>this._confirmBarcodeName());
+    q("#bcName").addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();this._confirmBarcodeName();}});
   }
   _bindTiles(){
     this.shadowRoot.querySelectorAll(".tile").forEach(el=>{
@@ -330,7 +606,9 @@ class JarvisShoppingCard extends HTMLElement{
     if(!this._optEsc){
       this._optEsc=e=>{
         if(e.key!=="Escape")return;
-        if(this._modalItem)this._closeOptions();
+        if(this.shadowRoot.querySelector("#bcBackdrop")?.classList.contains("open"))
+          this._closeBarcode();
+        else if(this._modalItem)this._closeOptions();
         else this.shadowRoot.querySelector("#sheet")?.classList.remove("open");};
       document.addEventListener("keydown",this._optEsc);
     }
@@ -458,6 +736,37 @@ class JarvisShoppingCard extends HTMLElement{
     #suggest small{margin-left:auto;color:var(--secondary-text-color,#9aa3b2);font-size:12px}
     .catalogBtn{width:100%;margin-top:10px;border:0;cursor:pointer;border-radius:999px;padding:12px;
       font-weight:700;font-size:14px;background:rgba(255,193,7,.14);color:#ffc107}
+    .actionRow{display:flex;gap:9px}
+    .actionRow .catalogBtn{flex:1;width:auto}
+    .barcodeBtn{margin-top:10px;border:0;cursor:pointer;border-radius:999px;padding:12px 16px;
+      font-weight:700;font-size:14px;background:var(--secondary-background-color,#2c2c2e);
+      color:inherit;white-space:nowrap}
+    .barcodeBtn:active,.catalogBtn:active{transform:scale(.97)}
+    .recList{display:flex;flex-direction:column;gap:8px}
+    .recRow{display:flex;align-items:center;gap:11px;width:100%;border:0;cursor:pointer;
+      text-align:left;border-radius:18px;padding:10px 12px;color:inherit;
+      background:var(--secondary-background-color,#2c2c2e);font:inherit}
+    .recRow:active{transform:scale(.985)}
+    .recRow.due{box-shadow:inset 0 0 0 2px #ffb340}
+    .recIco{width:42px;height:42px;border-radius:14px;flex:none;display:grid;
+      place-items:center;font-size:22px;color:#fff;position:relative}
+    .recText{flex:1;min-width:0}
+    .recText b{display:block;font-size:14.5px;line-height:1.2}
+    .recText small{display:block;font-size:12px;line-height:1.35;margin-top:2px;
+      color:var(--secondary-text-color,#9aa3b2)}
+    .recAdd{width:34px;height:34px;border-radius:50%;flex:none;display:grid;
+      place-items:center;background:#ffc107;color:#1c1c1e;font-size:20px;font-weight:800}
+    .recNote{font-size:12px;line-height:1.45;margin:9px 2px 0;
+      color:var(--secondary-text-color,#9aa3b2)}
+    .bcVideoWrap{border-radius:18px;overflow:hidden;margin:14px 0 4px;background:#000}
+    .bcVideoWrap video{width:100%;max-height:300px;display:block;object-fit:cover}
+    .bcRow{display:flex;gap:9px;margin-top:12px}
+    .bcRow .optInput{flex:1;min-width:0}
+    .bcBtn{border:0;cursor:pointer;border-radius:14px;padding:12px 16px;font:inherit;
+      font-size:14px;font-weight:800;background:#ffc107;color:#1c1c1e;white-space:nowrap}
+    .bcBtn.ghost{background:var(--secondary-background-color,#2c2c2e);color:inherit}
+    .bcStatus{font-size:13px;line-height:1.5;margin:12px 2px 0;
+      color:var(--secondary-text-color,#9aa3b2)}
     .section{display:flex;align-items:baseline;gap:8px;margin:20px 2px 10px;font-size:16px;font-weight:700}
     .section .n{color:var(--secondary-text-color,#9aa3b2);font-size:13px;font-weight:600}
     .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
@@ -591,9 +900,17 @@ class JarvisShoppingCard extends HTMLElement{
       <input id="newItem" type="text" placeholder="Aggiungi elemento…" autocomplete="off">
       <button id="addBtn" title="Aggiungi">+</button></div>
       <div id="suggest"></div></div>
-    <button class="catalogBtn" id="openCatalog">📚 Sfoglia catalogo per categorie</button>
+    <div class="actionRow">
+      <button class="catalogBtn" id="openCatalog">📚 Catalogo</button>
+      <button class="barcodeBtn" id="openBarcode" title="Aggiungi da codice a barre">📷 Codice a barre</button>
+    </div>
     <div class="section">Da comprare <span class="n" id="activeCount"></span></div>
     <div class="grid" id="activeGrid"></div>
+    <div id="recurringSection" style="display:none">
+      <div class="section">🔁 Ricorrenti</div>
+      <div class="recList" id="recurringList"></div>
+      <p class="recNote" id="recurringNote"></p>
+    </div>
     <div id="doneSection">
       <div class="section">Ultimi acquisti <span class="n" id="doneCount"></span></div>
       <div class="grid" id="doneGrid"></div></div>
@@ -638,6 +955,38 @@ class JarvisShoppingCard extends HTMLElement{
           <span class="optSpacer"></span>
           <button class="optCancel" id="optCancel">Annulla</button>
           <button class="optSave" id="optSave">Salva</button>
+        </div>
+      </div>
+    </div>
+    <div class="optBackdrop" id="bcBackdrop">
+      <div class="optSheet" role="dialog" aria-modal="true" aria-label="Codice a barre">
+        <div class="optGrab"></div>
+        <div class="optHead">
+          <div class="optTile" style="background:#37474f">📷</div>
+          <div style="min-width:0"><div class="optName">Codice a barre</div>
+          <div class="optState">Scansiona dove possibile, oppure scrivi il codice</div></div>
+          <button class="optClose" id="bcClose" aria-label="Chiudi">✕</button>
+        </div>
+        <div class="bcVideoWrap" id="bcVideoWrap" style="display:none">
+          <video id="bcVideo" playsinline muted></video>
+        </div>
+        <p class="bcStatus" id="bcStatus" role="status"></p>
+        <div class="bcRow">
+          <button class="bcBtn" id="bcScanBtn" type="button">📷 Avvia camera</button>
+        </div>
+        <label class="optLabel" for="bcCode">Codice (EAN/UPC)</label>
+        <div class="bcRow" style="margin-top:0">
+          <input class="optInput" id="bcCode" type="text" inputmode="numeric"
+            autocomplete="off" placeholder="Es. 3017624010701">
+          <button class="bcBtn ghost" id="bcSearchBtn" type="button">Cerca</button>
+        </div>
+        <div id="bcNameRow" style="display:none">
+          <label class="optLabel" for="bcName">Nome prodotto da associare</label>
+          <div class="bcRow" style="margin-top:0">
+            <input class="optInput" id="bcName" type="text" autocomplete="off"
+              placeholder="Es. Nutella">
+            <button class="bcBtn" id="bcConfirmBtn" type="button">Associa e aggiungi</button>
+          </div>
         </div>
       </div>
     </div>
@@ -691,8 +1040,10 @@ class JarvisShoppingCard extends HTMLElement{
         else{await navigator.clipboard.writeText(text);this._toast("📋 Lista copiata");}}
       catch(e){}});
     this._bindOptions();
+    this._bindBarcode();
   }
   disconnectedCallback(){
+    this._stopScan();
     if(this._optEsc){document.removeEventListener("keydown",this._optEsc);this._optEsc=null;}
   }
 }

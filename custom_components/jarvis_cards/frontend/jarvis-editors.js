@@ -1,18 +1,26 @@
-// Jarvis Cards — editor visivi (getConfigElement) per le card principali.
+// Jarvis Cards — editor visivi (getConfigElement) per TUTTE le card.
 // Usano ha-form di Home Assistant quando disponibile (selettori entità/icona
 // nativi, anteprima Lovelace a lato dell'editor); in fallback campi semplici.
 // Le chiavi non gestite dall'editor (cards figlie, state_map, tap_action,
-// notify_services, entities...) vengono preservate intatte: l'editor non
-// deve mai perdere configurazione YAML esistente.
+// notify_services, entities, buttons, chips, tabs...) vengono preservate
+// intatte: l'editor non deve mai perdere configurazione YAML esistente.
+// Ogni editor ha anche copia/incolla configurazione (JSON completo,
+// chiavi complesse incluse) e annulla/ripeti modifica (undo/redo locale
+// all'editor: non tocca lo storico Lovelace).
 const JEBase = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 const jeEsc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const JE_SCHEMAS = {
   shopping: {
+    cardType: "custom:jarvis-shopping-card",
     note: "La notifica «Inizia spesa» resta senza destinatari di default: " +
       "imposta qui il servizio (es. notify.famiglia) oppure lascialo vuoto. " +
-      "notify_services (più servizi) si imposta solo da YAML ed è preservato.",
+      "notify_services (più servizi) si imposta solo da YAML ed è preservato. " +
+      "Ricorrenti e previsione usano solo gli acquisti osservati dalla card " +
+      "(storico lato HA): all'inizio la confidenza è dichiarata insufficiente. " +
+      "La scansione barcode usa la camera solo dove il browser la espone " +
+      "davvero; altrove resta l'inserimento manuale del codice.",
     fields: [
       { name: "entity", label: "Lista (entità todo)", required: true,
         selector: { entity: { domain: "todo" } } },
@@ -24,9 +32,22 @@ const JE_SCHEMAS = {
         selector: { text: {} } },
       { name: "notify_url", label: "URL apertura al tocco della notifica",
         selector: { text: {} } },
+      { name: "show_recurring", label: "Mostra suggerimenti ricorrenti",
+        default: true, selector: { boolean: {} } },
+      { name: "recurring_limit", label: "Quanti suggerimenti ricorrenti",
+        default: 8, selector: { number: { min: 1, max: 24, step: 1, mode: "box" } } },
+      { name: "show_forecast",
+        label: "Previsione esaurimento (da acquisti osservati, con confidenza)",
+        default: true, selector: { boolean: {} } },
+      { name: "show_barcode", label: "Pulsante codice a barre",
+        default: true, selector: { boolean: {} } },
+      { name: "barcode_lookup",
+        label: "Ricerca prodotto online da codice (Open Food Facts, invia solo il codice)",
+        default: false, selector: { boolean: {} } },
     ],
   },
   alarm: {
+    cardType: "custom:jarvis-alarm-card",
     note: "Tocco corto sulla card = tastierino codice, pressione lunga = " +
       "dettaglio. La card resta invisibile a chi non può armare né " +
       "disarmare (permessi esposti dall'entità, verifica lato server): " +
@@ -48,6 +69,7 @@ const JE_SCHEMAS = {
     ],
   },
   light: {
+    cardType: "custom:jarvis-light-card",
     note: "La modale colori si apre con pressione lunga solo se la luce " +
       "prevede colori; senza colori la tile resta solo on/off.",
     fields: [
@@ -60,6 +82,7 @@ const JE_SCHEMAS = {
     ],
   },
   status: {
+    cardType: "custom:jarvis-status-card",
     note: "state_map, entities (stato aggregato) e tap_action si impostano " +
       "da YAML e vengono preservati. Nei testi funzionano i segnaposto " +
       "{state}, {value}, {unit}, {attribute:nome}, {last_changed}.",
@@ -94,6 +117,7 @@ const JE_SCHEMAS = {
     ],
   },
   grid: {
+    cardType: "custom:jarvis-grid-card",
     note: "Le card figlie (cards) si aggiungono/modificano da YAML o " +
       "spostandole nell'editor Lovelace: qui regoli solo la griglia, le " +
       "figlie esistenti sono preservate. Aree nominate (areas) da YAML.",
@@ -121,6 +145,158 @@ const JE_SCHEMAS = {
         selector: { text: {} } },
       { name: "padding", label: "Padding contenitore", selector: { text: {} } },
       { name: "card_margin", label: "Margine card", selector: { text: {} } },
+    ],
+  },
+  collapsible: {
+    cardType: "custom:jarvis-collapsible-card",
+    note: "Le card figlie (cards) si gestiscono da YAML o spostandole " +
+      "nell'editor Lovelace: qui regoli la sezione, le figlie sono preservate.",
+    fields: [
+      { name: "title", label: "Titolo", required: true, selector: { text: {} } },
+      { name: "icon", label: "Icona", selector: { icon: {} } },
+      { name: "id", label: "Id (stato aperto ricordato sul dispositivo)",
+        selector: { text: {} } },
+      { name: "group", label: "Gruppo accordion (una aperta alla volta)",
+        selector: { text: {} } },
+      { name: "expanded", label: "Aperta di partenza su mobile",
+        default: false, selector: { boolean: {} } },
+      { name: "desktop_expanded", label: "Su PC sempre espansa",
+        default: true, selector: { boolean: {} } },
+      { name: "breakpoint", label: "Breakpoint PC px", default: 900,
+        selector: { number: { min: 320, max: 2400, step: 10, mode: "box" } } },
+      { name: "summary", label: "Riassunto in testata (testo)",
+        selector: { text: {} } },
+      { name: "summary_entity", label: "Entità riassunto",
+        selector: { entity: {} } },
+      { name: "summary_attribute", label: "Attributo riassunto",
+        selector: { text: {} } },
+      { name: "summary_prefix", label: "Prefisso riassunto",
+        selector: { text: {} } },
+      { name: "summary_suffix", label: "Suffisso riassunto (es. °C)",
+        selector: { text: {} } },
+      { name: "summary_entities", label: "Entità contate nel riassunto (accese)",
+        selector: { entity: { multiple: true } } },
+    ],
+  },
+  welcome: {
+    cardType: "custom:jarvis-welcome-card",
+    note: "I pulsanti di stato (buttons, con state_map/badge/tap_action) " +
+      "si impostano da YAML e sono preservati; copia/incolla qui sopra " +
+      "sposta l'intera configurazione, pulsanti inclusi.",
+    fields: [
+      { name: "name", label: "Nome nel saluto (vuoto = automatico)",
+        selector: { text: {} } },
+      { name: "weather_entity", label: "Entità meteo",
+        selector: { entity: { domain: "weather" } } },
+      { name: "weather_place", label: "Etichetta luogo meteo",
+        selector: { text: {} } },
+      { name: "weather_detail", label: "Dettaglio meteo al tocco",
+        default: true, selector: { boolean: {} } },
+      { name: "collapse_entity",
+        label: "Interruttore che nasconde i pulsanti (opzionale)",
+        selector: { entity: { domain: ["input_boolean", "switch", "binary_sensor"] } } },
+    ],
+  },
+  room: {
+    cardType: "custom:jarvis-room-card",
+    note: "Sotto-entità (sub_entities) e tap_action si impostano da YAML " +
+      "e sono preservati. Senza percorso di navigazione il tocco non naviga.",
+    fields: [
+      { name: "name", label: "Nome stanza", required: true,
+        selector: { text: {} } },
+      { name: "label", label: "Etichetta (vuoto = nome)", selector: { text: {} } },
+      { name: "icon", label: "Icona", selector: { icon: {} } },
+      { name: "color", label: "Colore (red, yellow, blue, purple, green, pink, grey)",
+        selector: { text: {} } },
+      { name: "entity", label: "Entità temperatura (clima/meteo/sensore)",
+        selector: { entity: {} } },
+      { name: "navigation_path", label: "Percorso al tocco (es. /stanze-cucina/0)",
+        selector: { text: {} } },
+    ],
+  },
+  person: {
+    cardType: "custom:jarvis-person-card",
+    note: "Tocco = dettaglio entità. La foto viene dall'entità persona.",
+    fields: [
+      { name: "entity", label: "Persona", required: true,
+        selector: { entity: { domain: ["person", "device_tracker"] } } },
+      { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
+      { name: "use_entity_picture", label: "Usa foto entità (altrimenti iniziali)",
+        default: true, selector: { boolean: {} } },
+    ],
+  },
+  title: {
+    cardType: "custom:jarvis-title-card",
+    note: "Titolo di sezione trasparente.",
+    fields: [
+      { name: "name", label: "Titolo", required: true, selector: { text: {} } },
+      { name: "subtitle", label: "Sottotitolo", selector: { text: {} } },
+    ],
+  },
+  camera: {
+    cardType: "custom:jarvis-camera-card",
+    note: "Snapshot statico, tocco = live. I chip batteria/movimento/" +
+      "rilevamento compaiono solo se configuri le entità. tap_action da " +
+      "YAML, preservato.",
+    fields: [
+      { name: "entity", label: "Telecamera (live)", required: true,
+        selector: { entity: { domain: "camera" } } },
+      { name: "snapshot_entity", label: "Telecamera snapshot (vuoto = live)",
+        selector: { entity: { domain: "camera" } } },
+      { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
+      { name: "battery_entity", label: "Chip batteria (% , binario o tensione)",
+        selector: { entity: {} } },
+      { name: "battery_voltage_entity", label: "Sensore tensione batteria (volt)",
+        selector: { entity: { domain: "sensor" } } },
+      { name: "motion_entity", label: "Chip movimento",
+        selector: { entity: { domain: "binary_sensor" } } },
+      { name: "detection_entity", label: "Chip rilevamento attivo",
+        selector: { entity: { domain: "binary_sensor" } } },
+    ],
+  },
+  preset: {
+    cardType: "custom:jarvis-preset-chips",
+    note: "Le opzioni personalizzate (options con value/label/icon/danger) " +
+      "si impostano da YAML e sono preservate; senza, usa le opzioni " +
+      "dell'entità con icone italiane di default.",
+    fields: [
+      { name: "entity", label: "Entità preset (select/clima)", required: true,
+        selector: { entity: { domain: ["select", "input_select", "climate"] } } },
+      { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
+      { name: "icon", label: "Icona testata", selector: { icon: {} } },
+      { name: "subtitle", label: "Sottotitolo", selector: { text: {} } },
+      { name: "color", label: "Colore attivo", selector: { text: {} } },
+      { name: "columns", label: "Colonne preset",
+        selector: { number: { min: 1, max: 8, step: 1, mode: "box" } } },
+      { name: "hide_header", label: "Nascondi icona/titolo",
+        default: false, selector: { boolean: {} } },
+      { name: "divider", label: "Linea di divisione sotto i preset",
+        default: false, selector: { boolean: {} } },
+    ],
+  },
+  chips: {
+    cardType: "custom:jarvis-chips-card",
+    note: "L'elenco chip (chips, con state_map/tap_action per chip) si " +
+      "imposta da YAML ed è preservato; qui regoli l'allineamento. " +
+      "Copia/incolla sposta l'intera configurazione, chip incluse.",
+    fields: [
+      { name: "alignment", label: "Allineamento", default: "start",
+        selector: { select: { mode: "dropdown", options: [
+          { value: "start", label: "Sinistra" },
+          { value: "center", label: "Centro" },
+          { value: "end", label: "Destra" } ] } } },
+    ],
+  },
+  tabs: {
+    cardType: "custom:jarvis-tabs-card",
+    note: "Le tab e le loro card (tabs) si impostano da YAML e sono " +
+      "preservate; qui regoli id e tab iniziale. La tab attiva è " +
+      "ricordata per dispositivo.",
+    fields: [
+      { name: "id", label: "Id (tab ricordata sul dispositivo)",
+        selector: { text: {} } },
+      { name: "active", label: "Tab iniziale (0 = prima)", default: 0,
+        selector: { number: { min: 0, max: 20, step: 1, mode: "box" } } },
     ],
   },
 };
@@ -157,14 +333,65 @@ function jeEditorData(schemaKey, config) {
   return data;
 }
 
+// --- Copia/incolla + annulla modifica: logica pura, testabile ----------
+// Copia: JSON completo della configurazione (type incluso se presente).
+// Incolla: accetta solo un oggetto JSON; se dichiara un type diverso da
+// quello della card in modifica viene rifiutato senza toccare nulla.
+function jeSerializeConfig(config) {
+  return JSON.stringify(config || {}, null, 2);
+}
+function jeParsePastedConfig(text, expectedType) {
+  let parsed;
+  try { parsed = JSON.parse(String(text || "").trim()); }
+  catch (e) { return { ok: false, error: "Testo incollato non è JSON valido." }; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    return { ok: false, error: "La configurazione deve essere un oggetto JSON." };
+  if (parsed.type && expectedType && parsed.type !== expectedType)
+    return { ok: false,
+      error: `Configurazione di un'altra card (${parsed.type}): non applicata.` };
+  return { ok: true, config: parsed };
+}
+const jeSameConfig = (a, b) =>
+  JSON.stringify(a || {}) === JSON.stringify(b || {});
+
+// Storico undo/redo dell'editor (locale, cap 50): ogni modifica emessa
+// spinge la configurazione precedente; annulla la ripristina e la emette.
+function jeHistoryCreate() { return { undo: [], redo: [] }; }
+function jeHistoryPush(history, previous, next) {
+  if (jeSameConfig(previous, next)) return history;
+  history.undo.push(previous);
+  if (history.undo.length > 50) history.undo.shift();
+  history.redo = [];
+  return history;
+}
+function jeHistoryUndo(history, current) {
+  if (!history.undo.length) return null;
+  const previous = history.undo.pop();
+  history.redo.push(current);
+  return previous;
+}
+function jeHistoryRedo(history, current) {
+  if (!history.redo.length) return null;
+  const next = history.redo.pop();
+  history.undo.push(current);
+  return next;
+}
+
 class JarvisCardEditor extends JEBase {
   constructor() {
     super();
     if (this.attachShadow) this.attachShadow({ mode: "open" });
     this._config = {};
+    this._history = jeHistoryCreate();
+    this._status = "";
+    this._pasteOpen = false;
   }
   setConfig(config) {
-    this._config = { ...(config || {}) };
+    const next = { ...(config || {}) };
+    // Lovelace può richiamare setConfig con la config appena emessa da
+    // noi: non ricostruire il form (perderebbe focus) né lo storico.
+    if (this._rendered && jeSameConfig(next, this._config)) return;
+    this._config = next;
     this._render();
   }
   set hass(hass) {
@@ -172,21 +399,117 @@ class JarvisCardEditor extends JEBase {
     const form = this.shadowRoot?.querySelector("ha-form");
     if (form) form.hass = hass;
   }
-  _emit(data) {
-    const config = jeCleanConfig(this._schemaKey, { ...this._config, ...data });
+  _emitRaw(config) {
     this._config = config;
     this.dispatchEvent(new CustomEvent("config-changed", {
       detail: { config }, bubbles: true, composed: true,
     }));
   }
+  _emit(data, { recordHistory = true } = {}) {
+    const config = jeCleanConfig(this._schemaKey, { ...this._config, ...data });
+    if (jeSameConfig(config, this._config)) return;
+    if (recordHistory) jeHistoryPush(this._history, this._config, config);
+    this._emitRaw(config);
+    this._syncToolbar();
+  }
+  _applyExternal(config) {
+    // Incolla/undo/redo: la config arriva già completa (chiavi complesse
+    // incluse), va emessa com'è senza pulizia dei campi dell'editor.
+    if (jeSameConfig(config, this._config)) return;
+    jeHistoryPush(this._history, this._config, config);
+    this._emitRaw({ ...config });
+    this._render();
+  }
+  _undo() {
+    const previous = jeHistoryUndo(this._history, this._config);
+    if (!previous) return;
+    this._status = "Modifica annullata.";
+    this._emitRaw({ ...previous });
+    this._render();
+  }
+  _redo() {
+    const next = jeHistoryRedo(this._history, this._config);
+    if (!next) return;
+    this._status = "Modifica ripristinata.";
+    this._emitRaw({ ...next });
+    this._render();
+  }
+  async _copy() {
+    const text = jeSerializeConfig(this._config);
+    try {
+      await navigator.clipboard.writeText(text);
+      this._status = "Configurazione copiata (JSON completo).";
+    } catch (e) {
+      // Clipboard negata (permessi/contesto): mostra il JSON da copiare a mano.
+      this._pasteOpen = true;
+      this._pasteText = text;
+      this._status = "Copia automatica non riuscita: copia il JSON qui sotto.";
+    }
+    this._render();
+  }
+  async _paste() {
+    let text = "";
+    try { text = await navigator.clipboard.readText(); } catch (e) { /* sotto */ }
+    if (text && text.trim()) { this._applyPasted(text); return; }
+    this._pasteOpen = true;
+    this._status = "Incolla qui sotto il JSON della configurazione, poi Applica.";
+    this._render();
+  }
+  _applyPasted(text) {
+    const expected = this._expectedType || JE_SCHEMAS[this._schemaKey]?.cardType;
+    const result = jeParsePastedConfig(text, expected);
+    if (!result.ok) {
+      this._status = "⚠️ " + result.error;
+      this._pasteOpen = true;
+      this._pasteText = text;
+      this._render();
+      return;
+    }
+    this._pasteOpen = false;
+    this._status = "Configurazione incollata applicata (annulla per tornare indietro).";
+    this._applyExternal(result.config);
+  }
+  _syncToolbar() {
+    const root = this.shadowRoot;
+    if (!root) return;
+    const undo = root.querySelector("#jeUndo");
+    const redo = root.querySelector("#jeRedo");
+    if (undo) undo.disabled = !this._history.undo.length;
+    if (redo) redo.disabled = !this._history.redo.length;
+    const status = root.querySelector("#jeStatus");
+    if (status) status.textContent = this._status || "";
+  }
   _render() {
     if (!this.shadowRoot) return;
+    this._rendered = true;
     const schema = JE_SCHEMAS[this._schemaKey];
     this.shadowRoot.innerHTML = `<style>
       :host{display:block;box-sizing:border-box}
       .note{border-left:3px solid #ffb340;background:rgba(255,179,64,.10);
         border-radius:0 14px 14px 0;padding:10px 12px;margin:0 0 14px;
         font-size:13px;line-height:1.45;color:var(--primary-text-color,#e8eaf0)}
+      .tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+      .tools button{border:0;cursor:pointer;border-radius:999px;
+        padding:9px 14px;font:inherit;font-size:13px;font-weight:700;
+        background:var(--secondary-background-color,#2c2c2e);
+        color:var(--primary-text-color,#e8eaf0)}
+      .tools button:active{transform:scale(.96)}
+      .tools button:disabled{opacity:.4;cursor:default;transform:none}
+      .tools button.primary{background:#ffc107;color:#1c1c1e}
+      .status{min-height:18px;font-size:13px;margin:0 2px 12px;
+        color:var(--secondary-text-color,#9aa3b2)}
+      .paste{margin:0 0 14px}
+      .paste textarea{width:100%;box-sizing:border-box;min-height:130px;
+        border:1px solid var(--divider-color,#3a3f4a);border-radius:14px;
+        padding:11px 12px;font:12.5px ui-monospace,Menlo,Consolas,monospace;
+        background:var(--secondary-background-color,#24272f);
+        color:var(--primary-text-color,#e8eaf0);resize:vertical}
+      .paste .row{display:flex;gap:8px;margin-top:8px}
+      .paste .row button{border:0;cursor:pointer;border-radius:999px;
+        padding:9px 16px;font:inherit;font-size:13px;font-weight:700;
+        background:var(--secondary-background-color,#2c2c2e);
+        color:var(--primary-text-color,#e8eaf0)}
+      .paste .row button.primary{background:#ffc107;color:#1c1c1e}
       .field{margin:0 0 12px}
       .field label{display:block;font-size:13px;font-weight:600;margin:0 0 5px;
         color:var(--primary-text-color,#e8eaf0)}
@@ -198,8 +521,39 @@ class JarvisCardEditor extends JEBase {
       .field.check{display:flex;align-items:center;gap:10px}
       .field.check label{margin:0}
       .field.check input{width:20px;height:20px;accent-color:#ffb340;flex:none}
-    </style><p class="note">${jeEsc(schema.note)}</p><div id="form"></div>`;
-    const host = this.shadowRoot.querySelector("#form");
+    </style>
+    <div class="tools" role="toolbar" aria-label="Configurazione">
+      <button type="button" id="jeUndo" ${this._history.undo.length ? "" : "disabled"}>↩️ Annulla modifica</button>
+      <button type="button" id="jeRedo" ${this._history.redo.length ? "" : "disabled"}>↪️ Ripeti</button>
+      <button type="button" id="jeCopy">📋 Copia configurazione</button>
+      <button type="button" id="jePaste">📥 Incolla configurazione</button>
+    </div>
+    <p class="status" id="jeStatus" role="status">${jeEsc(this._status || "")}</p>
+    ${this._pasteOpen ? `<div class="paste">
+      <textarea id="jePasteText" aria-label="JSON configurazione"
+        placeholder='{"type": "${jeEsc(this._expectedType || schema.cardType || "")}", ...}'>${jeEsc(this._pasteText || "")}</textarea>
+      <div class="row">
+        <button type="button" class="primary" id="jePasteApply">Applica incollato</button>
+        <button type="button" id="jePasteClose">Chiudi</button>
+      </div></div>` : ""}
+    <p class="note">${jeEsc(schema.note)}</p><div id="form"></div>`;
+    const q = s => this.shadowRoot.querySelector(s);
+    q("#jeUndo").addEventListener("click", () => this._undo());
+    q("#jeRedo").addEventListener("click", () => this._redo());
+    q("#jeCopy").addEventListener("click", () => this._copy());
+    q("#jePaste").addEventListener("click", () => this._paste());
+    q("#jePasteApply")?.addEventListener("click", () =>
+      this._applyPasted(q("#jePasteText").value));
+    q("#jePasteClose")?.addEventListener("click", () => {
+      this._pasteOpen = false; this._pasteText = ""; this._render();
+    });
+    this.onkeydown = ev => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
+        ev.preventDefault();
+        if (ev.shiftKey) this._redo(); else this._undo();
+      }
+    };
+    const host = q("#form");
     const data = jeEditorData(this._schemaKey, this._config);
     if (typeof customElements !== "undefined" && customElements.get("ha-form")) {
       const form = document.createElement("ha-form");
@@ -243,17 +597,33 @@ class JarvisCardEditor extends JEBase {
   }
 }
 
+// Un editor per ogni tipo di card Jarvis (15): alarm e alarm-detail
+// condividono lo schema (stessi campi), il type incollato resta validato
+// contro la card in modifica tramite _expectedType.
 const JE_EDITORS = {
-  "jarvis-shopping-card-editor": "shopping",
-  "jarvis-alarm-card-editor": "alarm",
-  "jarvis-alarm-detail-card-editor": "alarm",
-  "jarvis-light-card-editor": "light",
-  "jarvis-status-card-editor": "status",
-  "jarvis-grid-card-editor": "grid",
+  "jarvis-collapsible-card-editor": ["collapsible", "custom:jarvis-collapsible-card"],
+  "jarvis-welcome-card-editor": ["welcome", "custom:jarvis-welcome-card"],
+  "jarvis-room-card-editor": ["room", "custom:jarvis-room-card"],
+  "jarvis-person-card-editor": ["person", "custom:jarvis-person-card"],
+  "jarvis-title-card-editor": ["title", "custom:jarvis-title-card"],
+  "jarvis-camera-card-editor": ["camera", "custom:jarvis-camera-card"],
+  "jarvis-preset-chips-editor": ["preset", "custom:jarvis-preset-chips"],
+  "jarvis-status-card-editor": ["status", "custom:jarvis-status-card"],
+  "jarvis-chips-card-editor": ["chips", "custom:jarvis-chips-card"],
+  "jarvis-tabs-card-editor": ["tabs", "custom:jarvis-tabs-card"],
+  "jarvis-grid-card-editor": ["grid", "custom:jarvis-grid-card"],
+  "jarvis-light-card-editor": ["light", "custom:jarvis-light-card"],
+  "jarvis-alarm-card-editor": ["alarm", "custom:jarvis-alarm-card"],
+  "jarvis-alarm-detail-card-editor": ["alarm", "custom:jarvis-alarm-detail-card"],
+  "jarvis-shopping-card-editor": ["shopping", "custom:jarvis-shopping-card"],
 };
-for (const [tag, schemaKey] of Object.entries(JE_EDITORS)) {
+for (const [tag, [schemaKey, cardType]] of Object.entries(JE_EDITORS)) {
   class Editor extends JarvisCardEditor {
-    constructor() { super(); this._schemaKey = schemaKey; }
+    constructor() {
+      super();
+      this._schemaKey = schemaKey;
+      this._expectedType = cardType;
+    }
   }
   try {
     if (typeof customElements !== "undefined" && !customElements.get(tag))
@@ -261,5 +631,11 @@ for (const [tag, schemaKey] of Object.entries(JE_EDITORS)) {
   } catch (e) { /* già registrato da un'altra copia del file */ }
 }
 
-// Esposto per i test fuori da HA (pulizia config preserva le chiavi YAML).
-globalThis.JarvisCardEditors = { schemas: JE_SCHEMAS, cleanConfig: jeCleanConfig };
+// Esposto per i test fuori da HA (pulizia config, copia/incolla, undo).
+globalThis.JarvisCardEditors = {
+  schemas: JE_SCHEMAS, editors: JE_EDITORS, cleanConfig: jeCleanConfig,
+  editorData: jeEditorData, serializeConfig: jeSerializeConfig,
+  parsePastedConfig: jeParsePastedConfig, sameConfig: jeSameConfig,
+  historyCreate: jeHistoryCreate, historyPush: jeHistoryPush,
+  historyUndo: jeHistoryUndo, historyRedo: jeHistoryRedo,
+};

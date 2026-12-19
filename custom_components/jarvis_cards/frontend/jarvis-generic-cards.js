@@ -43,6 +43,8 @@ function jgAgo(iso){
 
 // ------------------------------------------------------------------ camera
 class JarvisCameraCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-camera-card-editor");}
+ static getStubConfig(hass){return{entity:jgStubEntity(hass,["camera"],"camera.esempio")};}
  constructor(){super();this.attachShadow({mode:"open"});this._live=false;}
  setConfig(config){if(!config.entity&&!config.snapshot_entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
  set hass(hass){this._hass=hass;this._render();}
@@ -165,6 +167,8 @@ const JG_PRESET_ICONS={auto:"mdi:clock-outline",eco:"mdi:leaf",holiday:"mdi:airp
 const JG_PRESET_LABELS={auto:"Auto",eco:"Eco",holiday:"Vacanza",manual:"Manuale",party:"Boost",cleaning:"Pulizia",
  off:"Off",forced_off:"Forzato",none:"Nessuno",sleep:"Notte",comfort:"Comfort",away:"Fuori",home:"Casa"};
 class JarvisPresetChips extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-preset-chips-editor");}
+ static getStubConfig(hass){return{entity:jgStubEntity(hass,["select","input_select","climate"],"select.esempio")};}
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
  set hass(hass){this._hass=hass;this._render();}
@@ -385,6 +389,9 @@ class JarvisStatusCard extends HTMLElement{
 // Config: {alignment:center|start|end, chips:[{entity,name,icon,color,
 //  state_map:{on:{label,icon,color}}, tap_action, decimals, unit}]}
 class JarvisChipsCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-chips-card-editor");}
+ static getStubConfig(hass){return{alignment:"start",chips:[
+  {entity:jgStubEntity(hass,["sensor","binary_sensor"],"sensor.esempio"),name:"Stato"}]};}
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){
   if(!Array.isArray(config.chips)||!config.chips.length)throw new Error("chips richiesto");
@@ -447,6 +454,10 @@ class JarvisChipsCard extends HTMLElement{
 // Tab a pillola segmentata: attivo pieno, conteggio, ricordata per dispositivo.
 // Config: {id, tabs:[{label, icon, badge, card:{...}}]} oppure cards:[...] per tab.
 class JarvisTabsCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-tabs-card-editor");}
+ static getStubConfig(){return{id:"tabs-esempio",tabs:[
+  {label:"Prima",card:{type:"markdown",content:"**Prima tab**"}},
+  {label:"Seconda",card:{type:"markdown",content:"**Seconda tab**"}}]};}
  constructor(){super();this.attachShadow({mode:"open"});this._built={};}
  setConfig(config){
   if(!Array.isArray(config.tabs)||!config.tabs.length)throw new Error("tabs richiesto");
@@ -1448,11 +1459,11 @@ try{ if(!customElements.get("jarvis-alarm-card")) customElements.define("jarvis-
 try{ if(!customElements.get("jarvis-alarm-detail-card")) customElements.define("jarvis-alarm-detail-card",JarvisAlarmDetailCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
- {type:"jarvis-camera-card",name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
- {type:"jarvis-preset-chips",name:"Jarvis Preset Chips",description:"Preset a icona per select e climate"},
+ {type:"jarvis-camera-card",preview:true,name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
+ {type:"jarvis-preset-chips",preview:true,name:"Jarvis Preset Chips",description:"Preset a icona per select e climate"},
  {type:"jarvis-status-card",preview:true,name:"Jarvis Status",description:"Stato parlante, valore grande, aggregato o azione verticale"},
- {type:"jarvis-chips-card",name:"Jarvis Chips",description:"Chip parlanti con stato e valore"},
- {type:"jarvis-tabs-card",name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
+ {type:"jarvis-chips-card",preview:true,name:"Jarvis Chips",description:"Chip parlanti con stato e valore"},
+ {type:"jarvis-tabs-card",preview:true,name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
  {type:"jarvis-grid-card",preview:true,name:"Jarvis Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
  {type:"jarvis-light-card",preview:true,name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
  {type:"jarvis-alarm-card",preview:true,name:"Jarvis Alarm",description:"Allarme compatto: tocco codice, pressione lunga dettaglio, nascosta ai non autorizzati"},

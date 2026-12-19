@@ -15,6 +15,10 @@ const JC_COLORS = {
 const jcColor = (name) => JC_COLORS[name] || JC_COLORS.grey;
 const jcEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const jcNum = (v) => typeof v === "number" ? v.toLocaleString("it-IT",{maximumFractionDigits:1}) : v;
+function jcStubEntity(hass, domains, fallback){
+  const ids = Object.keys(hass?.states || {});
+  return ids.find(id => domains.includes(id.split(".")[0])) || fallback;
+}
 
 function jcNavigate(path){
   history.pushState(null, "", path);
@@ -152,6 +156,8 @@ const JC_WX_CSS = `
 
 // ---------------------------------------------------------------- welcome
 class JarvisWelcomeCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("jarvis-welcome-card-editor");}
+  static getStubConfig(hass){return{weather_entity:jcStubEntity(hass,["weather"],"weather.casa")};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.weather_entity && !config.buttons) throw new Error("weather_entity o buttons richiesti");
@@ -364,6 +370,9 @@ class JarvisWelcomeCard extends HTMLElement {
 
 // ------------------------------------------------------------------- room
 class JarvisRoomCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("jarvis-room-card-editor");}
+  static getStubConfig(hass){return{name:"Stanza",icon:"mdi:sofa",color:"yellow",
+    entity:jcStubEntity(hass,["climate","sensor"],"sensor.temperatura")};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.name) throw new Error("name richiesto");
@@ -469,6 +478,8 @@ class JarvisRoomCard extends HTMLElement {
 
 // ----------------------------------------------------------------- person
 class JarvisPersonCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("jarvis-person-card-editor");}
+  static getStubConfig(hass){return{entity:jcStubEntity(hass,["person"],"person.esempio")};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.entity) throw new Error("entity richiesto");
@@ -525,6 +536,8 @@ class JarvisPersonCard extends HTMLElement {
 
 // ------------------------------------------------------------------ title
 class JarvisTitleCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("jarvis-title-card-editor");}
+  static getStubConfig(){return{name:"Titolo",subtitle:"Sottotitolo"};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
     if(!config.name && !config.title) throw new Error("name richiesto");
@@ -551,8 +564,8 @@ try{ if(!customElements.get("jarvis-person-card")) customElements.define("jarvis
 try{ if(!customElements.get("jarvis-title-card")) customElements.define("jarvis-title-card",JarvisTitleCard); }catch(e){}
 window.customCards = window.customCards || [];
 window.customCards.push(
-  {type:"jarvis-welcome-card", name:"Jarvis Welcome", description:"Saluto, meteo e pulsanti di stato"},
-  {type:"jarvis-room-card", name:"Jarvis Room", description:"Stanza con icona colorata, temperatura e sotto-entità"},
-  {type:"jarvis-person-card", name:"Jarvis Person", description:"Persona con foto e presenza"},
-  {type:"jarvis-title-card", name:"Jarvis Title", description:"Titolo di sezione"},
+  {type:"jarvis-welcome-card", preview:true, name:"Jarvis Welcome", description:"Saluto, meteo e pulsanti di stato"},
+  {type:"jarvis-room-card", preview:true, name:"Jarvis Room", description:"Stanza con icona colorata, temperatura e sotto-entità"},
+  {type:"jarvis-person-card", preview:true, name:"Jarvis Person", description:"Persona con foto e presenza"},
+  {type:"jarvis-title-card", preview:true, name:"Jarvis Title", description:"Titolo di sezione"},
 );

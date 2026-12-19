@@ -1,4 +1,7 @@
 class JarvisCollapsibleCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("jarvis-collapsible-card-editor");}
+  static getStubConfig(){return{title:"Sezione",icon:"mdi:folder",cards:[
+    {type:"markdown",content:"**Contenuto**"}]};}
   setConfig(config){
     if(!config.title) throw new Error("title richiesto");
     this._config={expanded:false,desktop_expanded:true,breakpoint:900,...config};
@@ -83,4 +86,4 @@ class JarvisCollapsibleCard extends HTMLElement {
 }
 try{ if(!customElements.get("jarvis-collapsible-card")) customElements.define("jarvis-collapsible-card",JarvisCollapsibleCard); }catch(e){}
 window.customCards=window.customCards||[];
-window.customCards.push({type:"jarvis-collapsible-card",name:"Jarvis Collapsible",description:"Sezione collassabile su mobile, sempre espansa su desktop"});
+window.customCards.push({type:"jarvis-collapsible-card",preview:true,name:"Jarvis Collapsible",description:"Sezione collassabile su mobile, sempre espansa su desktop"});
