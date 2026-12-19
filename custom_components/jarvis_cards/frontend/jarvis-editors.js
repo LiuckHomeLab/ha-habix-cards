@@ -2,7 +2,7 @@
 // Usano ha-form di Home Assistant quando disponibile (selettori entità/icona
 // nativi, anteprima Lovelace a lato dell'editor); in fallback campi semplici.
 // Le chiavi non gestite dall'editor (cards figlie, state_map, tap_action,
-// notify_services, entities, buttons, chips, tabs...) vengono preservate
+// entities, buttons, chips, tabs...) vengono preservate
 // intatte: l'editor non deve mai perdere configurazione YAML esistente.
 // Ogni editor ha anche copia/incolla configurazione (JSON completo,
 // chiavi complesse incluse) e annulla/ripeti modifica (undo/redo locale
@@ -12,45 +12,6 @@ const jeEsc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const JE_SCHEMAS = {
-  shopping: {
-    cardType: "custom:jarvis-shopping-card",
-    note: "La notifica «Inizia spesa» resta senza destinatari di default: " +
-      "imposta qui il servizio (es. notify.famiglia) oppure lascialo vuoto. " +
-      "notify_services (più servizi) si imposta solo da YAML ed è preservato. " +
-      "Ricorrenti e previsione usano solo gli acquisti osservati dalla card " +
-      "(storico lato HA): all'inizio la confidenza è dichiarata insufficiente. " +
-      "La scansione barcode usa la camera solo dove il browser la espone " +
-      "davvero; foto/screenshot si decodificano dove BarcodeDetector " +
-      "supporta le immagini, altrove resta l'inserimento manuale. " +
-      "Le carte fedeltà stanno lato HA: personali visibili solo al " +
-      "proprietario (controllo lato server), famiglia condivise.",
-    fields: [
-      { name: "entity", label: "Lista (entità todo)", required: true,
-        selector: { entity: { domain: "todo" } } },
-      { name: "title", label: "Titolo (vuoto = nome della lista)",
-        selector: { text: {} } },
-      { name: "show_completed", label: "Mostra «Ultimi acquisti»", default: true,
-        selector: { boolean: {} } },
-      { name: "notify_service", label: "Servizio notifica «Inizia spesa» (vuoto = nessuno)",
-        selector: { text: {} } },
-      { name: "notify_url", label: "URL apertura al tocco della notifica",
-        selector: { text: {} } },
-      { name: "show_recurring", label: "Mostra suggerimenti ricorrenti",
-        default: true, selector: { boolean: {} } },
-      { name: "recurring_limit", label: "Quanti suggerimenti ricorrenti",
-        default: 8, selector: { number: { min: 1, max: 24, step: 1, mode: "box" } } },
-      { name: "show_forecast",
-        label: "Previsione esaurimento (da acquisti osservati, con confidenza)",
-        default: true, selector: { boolean: {} } },
-      { name: "show_barcode", label: "Pulsante codice a barre",
-        default: true, selector: { boolean: {} } },
-      { name: "show_loyalty", label: "Sezione carte fedeltà",
-        default: true, selector: { boolean: {} } },
-      { name: "barcode_lookup",
-        label: "Ricerca prodotto online da codice (Open Food Facts, invia solo il codice)",
-        default: false, selector: { boolean: {} } },
-    ],
-  },
   alarm: {
     cardType: "custom:jarvis-alarm-card",
     note: "Tocco corto sulla card = tastierino codice, pressione lunga = " +
@@ -602,7 +563,7 @@ class JarvisCardEditor extends JEBase {
   }
 }
 
-// Un editor per ogni tipo di card Jarvis (15): alarm e alarm-detail
+// Un editor per ogni tipo di card Jarvis (14): alarm e alarm-detail
 // condividono lo schema (stessi campi), il type incollato resta validato
 // contro la card in modifica tramite _expectedType.
 const JE_EDITORS = {
@@ -620,7 +581,6 @@ const JE_EDITORS = {
   "jarvis-light-card-editor": ["light", "custom:jarvis-light-card"],
   "jarvis-alarm-card-editor": ["alarm", "custom:jarvis-alarm-card"],
   "jarvis-alarm-detail-card-editor": ["alarm", "custom:jarvis-alarm-detail-card"],
-  "jarvis-shopping-card-editor": ["shopping", "custom:jarvis-shopping-card"],
 };
 for (const [tag, [schemaKey, cardType]] of Object.entries(JE_EDITORS)) {
   class Editor extends JarvisCardEditor {

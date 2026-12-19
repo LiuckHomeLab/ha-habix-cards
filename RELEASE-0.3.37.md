@@ -1,0 +1,6 @@
+# Jarvis Cards 0.3.37
+
+- **Lista spesa fuori dal perimetro**: rimossi `custom:jarvis-shopping-card`, insights ricorrenti/previsione, carte fedeltà, associazioni icona/categoria, storico acquisti e barcode, con relativi editor visivi, moduli Python (`shopping_associations`, `shopping_history`, `loyalty_cards`), comandi websocket `jarvis_cards/shopping_*` e `jarvis_cards/loyalty_cards/*` e dipendenza `websocket_api`. La lista della spesa è ora l'integrazione separata [Smart Basket](https://github.com/LiuckHomeLab/ha-smart-basket) (`custom:smart-basket-card`), che gestisce anche alias e comandi legacy.
+- **Store legacy non cancellato**: i dati salvati in Home Assistant sotto la chiave storica dello Store spesa non vengono toccati da questa versione; restano disponibili per Smart Basket.
+- **Card generiche invariate**: welcome, room, person, title, collapsible, camera, preset, status, tabs, light, chips, grid, alarm e dettaglio allarme restano registrate con i loro editor visivi (14 tipi).
+- ⚠️ Chi usa ancora `custom:jarvis-shopping-card` in una plancia deve passare a `custom:smart-basket-card` (Smart Basket) prima di installare questa versione, altrimenti quella card non verrà più registrata.

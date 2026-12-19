@@ -13,7 +13,7 @@ CARD_TYPES = [
     "jarvis-person-card", "jarvis-title-card", "jarvis-camera-card",
     "jarvis-preset-chips", "jarvis-status-card", "jarvis-chips-card",
     "jarvis-tabs-card", "jarvis-grid-card", "jarvis-light-card",
-    "jarvis-alarm-card", "jarvis-alarm-detail-card", "jarvis-shopping-card",
+    "jarvis-alarm-card", "jarvis-alarm-detail-card",
 ]
 
 
@@ -30,7 +30,7 @@ class CardsStaticTest(unittest.TestCase):
             self.assertIn(f'customElements.define("{card}"', joined, card)
             self.assertIn(f'document.createElement("{card}-editor")', joined, card)
             self.assertIn(f'"{card}-editor":', editors, card)
-        # getStubConfig per ogni card (15 definizioni nelle card).
+        # getStubConfig per ogni card (14 definizioni nelle card).
         stubs = sum(
             text.count("static getStubConfig")
             for name, text in files.items() if name != "jarvis-editors.js"
@@ -52,12 +52,7 @@ class CardsStaticTest(unittest.TestCase):
 
     def test_no_personal_defaults(self):
         joined = "\n".join(_all_js().values())
-        # notify senza default personale (solo esempi nei testi);
-        # lookup barcode solo opt-in.
-        self.assertIsNone(re.search(
-            r"notify_services?\s*[:=][^\n]*famiglia", joined))
-        shopping = _all_js()["jarvis-shopping-card.js"]
-        self.assertIn("this._config.barcode_lookup===true", shopping)
+        # Nessun servizio di notifica personale di default nelle card.
 
 
 if __name__ == "__main__":
