@@ -26,6 +26,18 @@ Comandi:
   payload: code, name
 - jarvis_cards/shopping_barcode/delete      -> {"deleted": bool}
   payload: code
+- jarvis_cards/loyalty_cards/get            -> {"cards": [...]}
+  solo carte visibili all'utente (famiglia + personali proprie)
+- jarvis_cards/loyalty_cards/set            -> {"card": {...}}
+  payload: store, code, visibility, format?, icon?, color?, id? (modifica)
+- jarvis_cards/loyalty_cards/delete         -> {"deleted": bool}
+  payload: id
+
+Carte fedeltà: i codici sono dati sensibili di casa. Le carte
+"personal" le vede/modifica/elimina SOLO il proprietario, nemmeno un
+amministratore tramite questi comandi; le "family" le vedono gli utenti
+autenticati, le elimina il creatore o un admin. Permessi in
+loyalty_cards.py, applicati lato server con l'utente della connessione.
 """
 
 from __future__ import annotations
@@ -42,6 +54,12 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .shopping_associations import AssociationError, clean_stored, normalize_name, upsert
+from .loyalty_cards import (
+    clean_loyalty_cards,
+    delete_card,
+    upsert_card,
+    visible_cards,
+)
 from .shopping_history import (
     clean_barcodes,
     clean_history,
@@ -62,7 +80,8 @@ def _now() -> str:
 class ShoppingStore:
     """Wrapper sullo Store HA con caricamento pigro e lock di scrittura.
 
-    Dati: {"associations": {...}, "history": {...}, "barcodes": {...}}.
+    Dati: {"associations": {...}, "history": {...}, "barcodes": {...},
+    "loyalty_cards": {...}}.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -77,6 +96,7 @@ class ShoppingStore:
                 "associations": clean_stored(raw),
                 "history": clean_history(raw),
                 "barcodes": clean_barcodes(raw),
+                "loyalty_cards": clean_loyalty_cards(raw),
             }
         return self._data
 
@@ -143,6 +163,41 @@ class ShoppingStore:
             del data["barcodes"][normalized]
             await self._save_locked()
             return True
+
+    async def async_loyalty_cards(self, user_id: str | None) -> list[dict[str, Any]]:
+        async with self._lock:
+            data = await self._loaded_locked()
+            return visible_cards(data["loyalty_cards"], user_id)
+
+    async def async_set_loyalty_card(
+        self, payload: Any, user_id: str | None, is_admin: bool
+    ) -> dict[str, Any]:
+        async with self._lock:
+            data = await self._loaded_locked()
+            record = upsert_card(
+                data["loyalty_cards"],
+                payload,
+                user_id=user_id,
+                is_admin=is_admin,
+                updated_at=_now(),
+            )
+            await self._save_locked()
+            return record
+
+    async def async_delete_loyalty_card(
+        self, card_id: Any, user_id: str | None, is_admin: bool
+    ) -> bool:
+        async with self._lock:
+            data = await self._loaded_locked()
+            deleted = delete_card(
+                data["loyalty_cards"],
+                card_id,
+                user_id=user_id,
+                is_admin=is_admin,
+            )
+            if deleted:
+                await self._save_locked()
+            return deleted
 
 
 # Nome storico mantenuto per compatibilità interna.
@@ -305,6 +360,80 @@ async def _ws_barcode_delete(
     connection.send_result(msg["id"], {"deleted": deleted})
 
 
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "jarvis_cards/loyalty_cards/get"}
+)
+@websocket_api.async_response
+async def _ws_loyalty_get(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    if not _configured(hass):
+        connection.send_error(msg["id"], "not_configured", "Jarvis Cards non configurata")
+        return
+    user_id = connection.user.id if connection.user else None
+    cards = await _get_store(hass).async_loyalty_cards(user_id)
+    connection.send_result(msg["id"], {"cards": cards})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "jarvis_cards/loyalty_cards/set",
+        vol.Required("store"): str,
+        vol.Required("code"): str,
+        vol.Optional("id"): vol.Any(str, None),
+        vol.Optional("visibility"): vol.In(["family", "personal"]),
+        vol.Optional("format"): str,
+        vol.Optional("icon"): vol.Any(str, None),
+        vol.Optional("color"): vol.Any(str, None),
+    }
+)
+@websocket_api.async_response
+async def _ws_loyalty_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    if not _configured(hass):
+        connection.send_error(msg["id"], "not_configured", "Jarvis Cards non configurata")
+        return
+    user = connection.user
+    try:
+        record = await _get_store(hass).async_set_loyalty_card(
+            msg,
+            user.id if user else None,
+            bool(user and user.is_admin),
+        )
+    except AssociationError as err:
+        connection.send_error(msg["id"], "invalid_loyalty_card", str(err))
+        return
+    connection.send_result(msg["id"], {"card": record})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "jarvis_cards/loyalty_cards/delete",
+        vol.Required("id"): str,
+    }
+)
+@websocket_api.async_response
+async def _ws_loyalty_delete(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    if not _configured(hass):
+        connection.send_error(msg["id"], "not_configured", "Jarvis Cards non configurata")
+        return
+    user = connection.user
+    try:
+        deleted = await _get_store(hass).async_delete_loyalty_card(
+            msg.get("id"),
+            user.id if user else None,
+            bool(user and user.is_admin),
+        )
+    except AssociationError as err:
+        connection.send_error(msg["id"], "invalid_loyalty_card", str(err))
+        return
+    connection.send_result(msg["id"], {"deleted": deleted})
+
+
 @callback
 def async_register_websocket(hass: HomeAssistant) -> None:
     """Registra i comandi una volta sola (HA non li de-registra allo unload)."""
@@ -320,6 +449,9 @@ def async_register_websocket(hass: HomeAssistant) -> None:
         _ws_history_record,
         _ws_barcode_set,
         _ws_barcode_delete,
+        _ws_loyalty_get,
+        _ws_loyalty_set,
+        _ws_loyalty_delete,
     ):
         websocket_api.async_register_command(hass, handler)
     _LOGGER.debug("Comandi websocket lista spesa registrati")

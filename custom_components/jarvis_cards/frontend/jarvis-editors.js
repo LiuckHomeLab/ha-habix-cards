@@ -20,7 +20,10 @@ const JE_SCHEMAS = {
       "Ricorrenti e previsione usano solo gli acquisti osservati dalla card " +
       "(storico lato HA): all'inizio la confidenza è dichiarata insufficiente. " +
       "La scansione barcode usa la camera solo dove il browser la espone " +
-      "davvero; altrove resta l'inserimento manuale del codice.",
+      "davvero; foto/screenshot si decodificano dove BarcodeDetector " +
+      "supporta le immagini, altrove resta l'inserimento manuale. " +
+      "Le carte fedeltà stanno lato HA: personali visibili solo al " +
+      "proprietario (controllo lato server), famiglia condivise.",
     fields: [
       { name: "entity", label: "Lista (entità todo)", required: true,
         selector: { entity: { domain: "todo" } } },
@@ -40,6 +43,8 @@ const JE_SCHEMAS = {
         label: "Previsione esaurimento (da acquisti osservati, con confidenza)",
         default: true, selector: { boolean: {} } },
       { name: "show_barcode", label: "Pulsante codice a barre",
+        default: true, selector: { boolean: {} } },
+      { name: "show_loyalty", label: "Sezione carte fedeltà",
         default: true, selector: { boolean: {} } },
       { name: "barcode_lookup",
         label: "Ricerca prodotto online da codice (Open Food Facts, invia solo il codice)",

@@ -67,13 +67,20 @@ class JarvisShoppingCard extends HTMLElement{
     this._assocLoaded=false;this._assocSource=null;this._assocVersion=0;this._modalItem=null;
     this._optQty=1;this._optIcons=[];
     this._history={};this._barcodes={};this._historyLoaded=false;this._historySource=null;
-    this._scanStream=null;this._scanTimer=null;this._barcodeCode="";}
+    this._scanStream=null;this._scanTimer=null;this._barcodeCode="";
+    this._loyalty=null;this._loyaltyLoaded=false;this._loyaltyError=null;
+    this._loyaltyEdit=null;this._loyaltyDeleteArm=false;
+    this._loyaltyScanStream=null;this._loyaltyScanTimer=null;
+    this._loyaltyPreviewUrl=null;this._bcPreviewUrl=null;this._wakeLock=null;}
   setConfig(config){this._config={entity:"todo.casa",...config};this._built=false;this._items=null;
     this._sig=null;this._assocLoaded=false;this._historyLoaded=false;
-    this._render();this._fetch();this._loadAssociations();this._loadHistory();}
+    this._loyaltyLoaded=false;
+    this._render();this._fetch();this._loadAssociations();this._loadHistory();
+    this._loadLoyalty();}
   set hass(hass){this._hass=hass;
     if(!this._assocLoaded)this._loadAssociations();
     if(!this._historyLoaded)this._loadHistory();
+    if(!this._loyaltyLoaded)this._loadLoyalty();
     const st=hass?.states[this._config?.entity];
     if(st&&st.last_updated!==this._seen){this._seen=st.last_updated;this._fetch();}
     this._render();}
@@ -207,6 +214,315 @@ class JarvisShoppingCard extends HTMLElement{
     }catch(e){this._historySource="local";}
     this._localHistoryMirror();
   }
+  // Carte fedeltà: storage lato HA, visibilità famiglia/personale
+  // applicata dal server in base all'utente della connessione. Nessun
+  // mirror localStorage: i codici personali non restano sul dispositivo
+  // oltre la sessione e un backend vecchio si dichiara, non si aggira.
+  async _loadLoyalty(){
+    if(this._loyaltyLoaded||!this._hass||this._config.show_loyalty===false)return;
+    this._loyaltyLoaded=true;
+    try{
+      const resp=await this._hass.callWS({type:"jarvis_cards/loyalty_cards/get"});
+      this._loyalty=(resp&&resp.cards)||[];this._loyaltyError=null;
+    }catch(e){
+      this._loyalty=[];this._loyaltyError=
+        "Carte fedeltà non disponibili: serve Jarvis Cards aggiornata lato HA.";
+    }
+    this._sig=null;this._render();
+  }
+  _loyaltyCodes(){return globalThis.JarvisLoyaltyCodes||null;}
+  _renderLoyalty(){
+    const section=this.shadowRoot.querySelector("#loyaltySection");
+    if(!section)return;
+    const show=this._config.show_loyalty!==false;
+    section.style.display=show?"":"none";
+    const btn=this.shadowRoot.querySelector("#openLoyalty");
+    if(btn)btn.style.display=show?"":"none";
+    if(!show)return;
+    const cards=this._loyalty||[];
+    this.shadowRoot.querySelector("#loyaltyCount").textContent=
+      this._loyalty===null?"":`${cards.length} cart${cards.length===1?"a":"e"}`;
+    const grid=this.shadowRoot.querySelector("#loyaltyGrid");
+    if(this._loyaltyError){
+      grid.innerHTML=`<div class="empty">⚠️ ${jsEsc(this._loyaltyError)}</div>`;
+      return;
+    }
+    if(this._loyalty===null){
+      grid.innerHTML=`<div class="empty">Carico le carte…</div>`;return;
+    }
+    grid.innerHTML=cards.map(card=>{
+      const last=String(card.code||"").replace(/\s+/g,"").slice(-4);
+      const personal=card.visibility==="personal";
+      return`<div class="loyalCard" data-id="${jsEsc(card.id)}"
+        style="background:${jsEsc(card.color||"#7c5cff")}" role="button" tabindex="0"
+        title="Tocca per mostrare in cassa">
+        <span class="loyalIco">${jsEsc(card.icon||"💳")}</span>
+        <span class="loyalStore">${jsEsc(card.store)}</span>
+        <span class="loyalMeta">••• ${jsEsc(last)}</span>
+        <span class="loyalChip">${personal?"🔒 Personale":"👨‍👩‍👧 Famiglia"}</span>
+        <button class="loyalEdit" data-edit="${jsEsc(card.id)}"
+          title="Modifica carta" aria-label="Modifica ${jsEsc(card.store)}">✎</button>
+      </div>`;}).join("");
+    grid.querySelectorAll(".loyalCard").forEach(el=>{
+      const card=cards.find(c=>c.id===el.dataset.id);
+      el.addEventListener("click",e=>{
+        if(e.target.closest("[data-edit]"))return;
+        this._openLoyaltyCheckout(card);});
+      el.addEventListener("keydown",e=>{
+        if(e.key==="Enter"||e.key===" "){e.preventDefault();
+          this._openLoyaltyCheckout(card);}});
+    });
+    grid.querySelectorAll("[data-edit]").forEach(b=>
+      b.addEventListener("click",e=>{e.stopPropagation();
+        this._openLoyaltyForm(cards.find(c=>c.id===b.dataset.edit));}));
+  }
+  async _openLoyaltyCheckout(card){
+    if(!card)return;
+    this._loyaltyCurrent=card;
+    const q=s=>this.shadowRoot.querySelector(s);
+    const codes=this._loyaltyCodes();
+    q("#loyFullTop").style.background=card.color||"#7c5cff";
+    q("#loyFullIco").textContent=card.icon||"💳";
+    q("#loyFullStore").textContent=card.store;
+    q("#loyFullMeta").textContent=card.visibility==="personal"
+      ?"Carta personale":"Carta famiglia";
+    q("#loyFullCode").textContent=card.code;
+    const barcode=codes?.barcodeSvg(card.code,card.format,112);
+    q("#loyBarcode").innerHTML=barcode?barcode.svg:
+      `<div class="loyNoCode">Barcode non generabile per questo codice</div>`;
+    const qr=codes?.qrSvg(card.code,220);
+    q("#loyQr").innerHTML=qr?qr.svg:
+      `<div class="loyNoCode">QR non generabile (codice troppo lungo)</div>`;
+    q("#loyFormat").textContent=barcode
+      ?"Formato mostrato: "+barcode.format.replace("_"," ").toUpperCase()+
+       (qr?" · QR locale":""):"";
+    q("#loyBackdrop").classList.add("open");
+    // Luminosità: il browser non può alzare quella del telefono. Si
+    // massimizza il contrasto (bianco pieno + filtro) e si tiene lo
+    // schermo sveglio dove Wake Lock è disponibile.
+    try{
+      if(navigator.wakeLock&&!this._wakeLock)
+        this._wakeLock=await navigator.wakeLock.request("screen");
+    }catch(e){/* non supportato/negato: resta il contrasto massimo */}
+  }
+  _closeLoyaltyCheckout(){
+    this.shadowRoot.querySelector("#loyBackdrop")?.classList.remove("open");
+    if(this._wakeLock){this._wakeLock.release().catch(()=>{});
+      this._wakeLock=null;}
+  }
+  _loyaltyStatus(text){
+    const el=this.shadowRoot.querySelector("#loyFormStatus");
+    if(el)el.textContent=text;
+  }
+  _syncLoyaltyForm(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const color=q("#loyColor").value;
+    q("#loyColorGrid").querySelectorAll("button").forEach(b=>
+      b.classList.toggle("sel",b.dataset.color===color));
+    const vis=q("#loyVisibility").value;
+    q("#loyVisRow").querySelectorAll("button").forEach(b=>
+      b.classList.toggle("sel",b.dataset.vis===vis));
+    const del=q("#loyDelete");
+    del.style.display=this._loyaltyEdit?"":"none";
+    del.textContent=this._loyaltyDeleteArm?"Confermi? Elimina":"Elimina";
+    del.classList.toggle("arm",!!this._loyaltyDeleteArm);
+  }
+  _openLoyaltyForm(card){
+    this._loyaltyEdit=card||null;this._loyaltyDeleteArm=false;
+    const q=s=>this.shadowRoot.querySelector(s);
+    q("#loyFormTitle").textContent=card?"✎ Modifica carta":"＋ Aggiungi carta";
+    q("#loyStore").value=card?.store||"";
+    q("#loyCode").value=card?.code||"";
+    q("#loyFormatSel").value=card?.format||"auto";
+    q("#loyIcon").value=card?.icon||"💳";
+    q("#loyColor").value=card?.color||"#7c5cff";
+    q("#loyVisibility").value=card?.visibility||"family";
+    q("#loyPreviewWrap").style.display="none";
+    q("#loyScanWrap").style.display="none";
+    const cap=this._barcodeCapability();
+    const imgCap=this._loyaltyCodes()?.imageDecodeCapability(window);
+    q("#loyScanBtn").style.display=cap.scan?"":"none";
+    this._loyaltyStatus(
+      (cap.scan?"Scansione camera disponibile. ":"")+
+      (imgCap?.decode
+        ?"Puoi importare foto/screenshot della carta: decodifico barcode/QR dall'immagine."
+        :"Decodifica da immagine non disponibile qui ("+
+         (imgCap?.reasons||["modulo non caricato"]).join("; ")+
+         "): anteprima e inserimento manuale."));
+    this._syncLoyaltyForm();
+    q("#loyFormBackdrop").classList.add("open");
+    setTimeout(()=>q(card?"#loyStore":"#loyCode").focus(),60);
+  }
+  _closeLoyaltyForm(){
+    this._stopLoyaltyScan();
+    if(this._loyaltyPreviewUrl){
+      URL.revokeObjectURL(this._loyaltyPreviewUrl);
+      this._loyaltyPreviewUrl=null;}
+    this.shadowRoot.querySelector("#loyFormBackdrop")?.classList.remove("open");
+  }
+  _stopLoyaltyScan(){
+    if(this._loyaltyScanTimer){
+      clearInterval(this._loyaltyScanTimer);this._loyaltyScanTimer=null;}
+    if(this._loyaltyScanStream){
+      this._loyaltyScanStream.getTracks().forEach(t=>t.stop());
+      this._loyaltyScanStream=null;}
+    const video=this.shadowRoot.querySelector("#loyVideo");
+    if(video)video.srcObject=null;
+    const wrap=this.shadowRoot.querySelector("#loyScanWrap");
+    if(wrap)wrap.style.display="none";
+  }
+  async _startLoyaltyScan(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const cap=this._barcodeCapability();
+    if(!cap.scan){
+      this._loyaltyStatus("Scansione camera non disponibile: "+
+        cap.reasons.join("; ")+". Importa una foto o scrivi il codice.");
+      return;}
+    try{
+      let formats=["qr_code","code_128","ean_13","ean_8","upc_a","upc_e",
+        "code_39","itf","data_matrix","aztec","pdf417"];
+      if(typeof BarcodeDetector.getSupportedFormats==="function"){
+        const supported=await BarcodeDetector.getSupportedFormats();
+        formats=formats.filter(f=>supported.includes(f));
+        if(!formats.length)throw new Error("nessun formato supportato");
+      }
+      const detector=new BarcodeDetector({formats});
+      this._loyaltyScanStream=await navigator.mediaDevices.getUserMedia(
+        {video:{facingMode:"environment"},audio:false});
+      const video=q("#loyVideo");
+      video.srcObject=this._loyaltyScanStream;
+      q("#loyScanWrap").style.display="";
+      await video.play();
+      this._loyaltyStatus("Inquadra barcode o QR della carta…");
+      this._loyaltyScanTimer=setInterval(async()=>{
+        if(!this._loyaltyScanStream)return;
+        try{
+          const found=await detector.detect(video);
+          const hit=(found||[]).find(c=>c.rawValue);
+          if(hit){this._stopLoyaltyScan();
+            this._applyLoyaltyCode(hit.rawValue,hit.format);}
+        }catch(e){/* frame non decodificabile */}
+      },250);
+    }catch(e){
+      this._stopLoyaltyScan();
+      this._loyaltyStatus("Camera non avviata ("+((e&&e.message)||e)+
+        "). Importa una foto o scrivi il codice.");
+    }
+  }
+  _applyLoyaltyCode(raw,format){
+    const q=s=>this.shadowRoot.querySelector(s);
+    q("#loyCode").value=String(raw||"").trim();
+    const known=["code_128","ean_13","ean_8","upc_a","upc_e","code_39","qr_code"];
+    q("#loyFormatSel").value=known.includes(format)?format:"auto";
+    this._loyaltyStatus("Codice letto"+(format?" ("+format+")":"")+
+      ": controlla negozio e visibilità, poi salva.");
+    setTimeout(()=>q("#loyStore").focus(),60);
+  }
+  async _importLoyaltyImage(file){
+    if(!file)return;
+    const q=s=>this.shadowRoot.querySelector(s);
+    if(this._loyaltyPreviewUrl)URL.revokeObjectURL(this._loyaltyPreviewUrl);
+    this._loyaltyPreviewUrl=URL.createObjectURL(file);
+    q("#loyPreview").src=this._loyaltyPreviewUrl;
+    q("#loyPreviewWrap").style.display="";
+    q("#loyImageResults").innerHTML="";
+    const codes=this._loyaltyCodes();
+    if(!codes){this._loyaltyStatus(
+      "Anteprima caricata, decodifica non disponibile: scrivi il codice.");return;}
+    this._loyaltyStatus("Decodifico l'immagine…");
+    try{
+      const found=await codes.decodeImageFile(file,window);
+      if(!found.length){
+        this._loyaltyStatus("Nessun barcode/QR riconosciuto nell'immagine: "+
+          "prova un ritaglio più nitido oppure scrivi il codice a mano.");
+        return;}
+      if(found.length===1){
+        this._applyLoyaltyCode(found[0].rawValue,found[0].format);return;}
+      this._loyaltyStatus(`Trovati ${found.length} codici: scegli quello della carta.`);
+      const box=q("#loyImageResults");
+      box.innerHTML=found.map((c,i)=>
+        `<button type="button" data-i="${i}">${jsEsc(c.format)} · `+
+        `${jsEsc(c.rawValue.slice(0,32))}</button>`).join("");
+      box.querySelectorAll("button").forEach(b=>
+        b.addEventListener("click",()=>{
+          const hit=found[Number(b.dataset.i)];
+          box.innerHTML="";this._applyLoyaltyCode(hit.rawValue,hit.format);}));
+    }catch(e){
+      this._loyaltyStatus("Decodifica da immagine non riuscita ("+
+        ((e&&e.message)||e)+"): anteprima visibile, scrivi il codice a mano.");
+    }
+  }
+  async _saveLoyalty(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const payload={
+      store:q("#loyStore").value.trim(),
+      code:q("#loyCode").value.trim(),
+      format:q("#loyFormatSel").value,
+      icon:q("#loyIcon").value.trim()||"💳",
+      color:q("#loyColor").value,
+      visibility:q("#loyVisibility").value,
+    };
+    if(this._loyaltyEdit)payload.id=this._loyaltyEdit.id;
+    if(!payload.store||!payload.code){
+      this._loyaltyStatus("Servono nome negozio e codice carta.");return;}
+    try{
+      await this._hass.callWS({type:"jarvis_cards/loyalty_cards/set",...payload});
+      this._closeLoyaltyForm();
+      this._loyaltyLoaded=false;await this._loadLoyalty();
+      this._toast(`💳 Carta ${payload.store} salvata`);
+    }catch(e){
+      this._loyaltyStatus("Salvataggio non riuscito: "+
+        ((e&&e.message)||e));
+    }
+  }
+  async _deleteLoyalty(){
+    const card=this._loyaltyEdit;if(!card)return;
+    if(!this._loyaltyDeleteArm){
+      this._loyaltyDeleteArm=true;this._syncLoyaltyForm();return;}
+    try{
+      await this._hass.callWS(
+        {type:"jarvis_cards/loyalty_cards/delete",id:card.id});
+      this._closeLoyaltyForm();this._closeLoyaltyCheckout();
+      this._loyaltyLoaded=false;await this._loadLoyalty();
+      this._toast(`🗑️ Carta ${card.store} eliminata`);
+    }catch(e){
+      this._loyaltyStatus("Eliminazione non riuscita: "+
+        ((e&&e.message)||e));
+    }
+  }
+  _bindLoyalty(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    q("#openLoyalty")?.addEventListener("click",()=>{
+      q("#loyaltySection")?.scrollIntoView({behavior:"smooth",block:"start"});});
+    q("#loyAdd")?.addEventListener("click",()=>this._openLoyaltyForm(null));
+    q("#loyClose")?.addEventListener("click",()=>this._closeLoyaltyCheckout());
+    q("#loyBackdrop")?.addEventListener("click",e=>{
+      if(e.target===q("#loyBackdrop"))this._closeLoyaltyCheckout();});
+    q("#loyEditBtn")?.addEventListener("click",()=>{
+      const card=this._loyaltyCurrent;
+      this._closeLoyaltyCheckout();this._openLoyaltyForm(card);});
+    q("#loyFormClose")?.addEventListener("click",()=>this._closeLoyaltyForm());
+    q("#loyFormBackdrop")?.addEventListener("click",e=>{
+      if(e.target===q("#loyFormBackdrop"))this._closeLoyaltyForm();});
+    q("#loyCancel")?.addEventListener("click",()=>this._closeLoyaltyForm());
+    q("#loySave")?.addEventListener("click",()=>this._saveLoyalty());
+    q("#loyDelete")?.addEventListener("click",()=>this._deleteLoyalty());
+    q("#loyScanBtn")?.addEventListener("click",()=>this._startLoyaltyScan());
+    q("#loyImageBtn")?.addEventListener("click",()=>q("#loyImageFile").click());
+    q("#loyImageFile")?.addEventListener("change",e=>{
+      this._importLoyaltyImage(e.target.files?.[0]);e.target.value="";});
+    q("#loyColorGrid").innerHTML=
+      ["#7c5cff","#1f9d66","#e07a2f","#2f7fe0","#d94f70","#8a6d3b"]
+      .map(c=>`<button type="button" data-color="${c}" style="background:${c}"
+        aria-label="Colore ${c}"></button>`).join("");
+    q("#loyColorGrid").querySelectorAll("button").forEach(b=>
+      b.addEventListener("click",()=>{
+        q("#loyColor").value=b.dataset.color;this._syncLoyaltyForm();}));
+    q("#loyVisRow").querySelectorAll("button").forEach(b=>
+      b.addEventListener("click",()=>{
+        q("#loyVisibility").value=b.dataset.vis;this._syncLoyaltyForm();}));
+  }
+
   async _svc(service,data){
     try{await this._hass.callService("todo",service,{entity_id:this._config.entity,...data});}
     catch(e){this._toast("⚠️ "+((e&&e.message)||"Comando non riuscito"));}
@@ -258,7 +574,8 @@ class JarvisShoppingCard extends HTMLElement{
     // cat/search esclusi: il catalogo si aggiorna da sé (swipe/ricerca) e
     // includerli ricostruirebbe la griglia catalogo perdendo lo scroll.
     const sig=JSON.stringify([this._config,title,this._items,this._err,
-      this._assocVersion,this._history,this._barcodes,this._historySource]);
+      this._assocVersion,this._history,this._barcodes,this._historySource,
+      this._loyalty,this._loyaltyError]);
     if(sig===this._sig)return;this._sig=sig;
     const q=s=>this.shadowRoot.querySelector(s);
     q(".title").textContent=title;
@@ -273,6 +590,7 @@ class JarvisShoppingCard extends HTMLElement{
     q("#doneSection").style.display=this._config.show_completed===false?"none":"";
     const bcBtn=q("#openBarcode");
     if(bcBtn)bcBtn.style.display=this._config.show_barcode===false?"none":"";
+    this._renderLoyalty();
     this._renderRecurring();
     this._bindTiles(); this._renderCatalog();
   }
@@ -349,12 +667,14 @@ class JarvisShoppingCard extends HTMLElement{
     q("#bcCode").value="";q("#bcName").value="";
     q("#bcNameRow").style.display="none";
     q("#bcVideoWrap").style.display="none";
+    q("#bcPreviewWrap").style.display="none";
+    q("#bcImageResults").innerHTML="";
     const cap=this._barcodeCapability();
     q("#bcScanBtn").style.display=cap.scan?"":"none";
     this._bcSetStatus(cap.scan
-      ?"Scansione disponibile in questo browser: avvia la camera, oppure scrivi il codice."
+      ?"Scansione disponibile: camera, foto/screenshot del codice, oppure scrivi il codice."
       :"Scansione camera non disponibile qui ("+cap.reasons.join("; ")+
-       "). Scrivi il codice a barre: lo ricorderò per questo prodotto.");
+       "). Prova a importare foto/screenshot del codice, oppure scrivilo: lo ricorderò per questo prodotto.");
     q("#bcBackdrop").classList.add("open");
     setTimeout(()=>q("#bcCode").focus(),60);
   }
@@ -472,6 +792,41 @@ class JarvisShoppingCard extends HTMLElement{
     await this._add(name);
     this._toast(`📷 ${name} associato al codice e aggiunto`);
   }
+  async _importBarcodeImage(file){
+    if(!file)return;
+    const q=s=>this.shadowRoot.querySelector(s);
+    if(this._bcPreviewUrl)URL.revokeObjectURL(this._bcPreviewUrl);
+    this._bcPreviewUrl=URL.createObjectURL(file);
+    q("#bcPreview").src=this._bcPreviewUrl;
+    q("#bcPreviewWrap").style.display="";
+    q("#bcImageResults").innerHTML="";
+    const codes=this._loyaltyCodes();
+    if(!codes){this._bcSetStatus(
+      "Anteprima caricata, decodifica non disponibile: scrivi il codice.");return;}
+    this._bcSetStatus("Decodifico l'immagine…");
+    try{
+      const found=await codes.decodeImageFile(file,window);
+      const products=found.filter(c=>c.format!=="qr_code");
+      const usable=products.length?products:found;
+      if(!usable.length){
+        this._bcSetStatus("Nessun codice riconosciuto nell'immagine: "+
+          "prova un ritaglio più nitido oppure scrivi il codice a mano.");
+        return;}
+      if(usable.length===1){this._handleBarcode(usable[0].rawValue);return;}
+      this._bcSetStatus(`Trovati ${usable.length} codici: scegli quello del prodotto.`);
+      const box=q("#bcImageResults");
+      box.innerHTML=usable.map((c,i)=>
+        `<button type="button" data-i="${i}">${jsEsc(c.format)} · `+
+        `${jsEsc(c.rawValue.slice(0,32))}</button>`).join("");
+      box.querySelectorAll("button").forEach(b=>
+        b.addEventListener("click",()=>{
+          const hit=usable[Number(b.dataset.i)];
+          box.innerHTML="";this._handleBarcode(hit.rawValue);}));
+    }catch(e){
+      this._bcSetStatus("Decodifica da immagine non riuscita ("+
+        ((e&&e.message)||e)+"): anteprima visibile, scrivi il codice a mano.");
+    }
+  }
   _bindBarcode(){
     const q=s=>this.shadowRoot.querySelector(s);
     const backdrop=q("#bcBackdrop");
@@ -480,6 +835,9 @@ class JarvisShoppingCard extends HTMLElement{
     backdrop.addEventListener("click",e=>{if(e.target===backdrop)this._closeBarcode();});
     q("#bcClose").addEventListener("click",()=>this._closeBarcode());
     q("#bcScanBtn").addEventListener("click",()=>this._startScan());
+    q("#bcImageBtn")?.addEventListener("click",()=>q("#bcImageFile").click());
+    q("#bcImageFile")?.addEventListener("change",e=>{
+      this._importBarcodeImage(e.target.files?.[0]);e.target.value="";});
     q("#bcSearchBtn").addEventListener("click",()=>this._handleBarcode(q("#bcCode").value));
     q("#bcCode").addEventListener("keydown",e=>{
       if(e.key==="Enter"){e.preventDefault();this._handleBarcode(q("#bcCode").value);}});
@@ -621,7 +979,11 @@ class JarvisShoppingCard extends HTMLElement{
     if(!this._optEsc){
       this._optEsc=e=>{
         if(e.key!=="Escape")return;
-        if(this.shadowRoot.querySelector("#bcBackdrop")?.classList.contains("open"))
+        if(this.shadowRoot.querySelector("#loyFormBackdrop")?.classList.contains("open"))
+          this._closeLoyaltyForm();
+        else if(this.shadowRoot.querySelector("#loyBackdrop")?.classList.contains("open"))
+          this._closeLoyaltyCheckout();
+        else if(this.shadowRoot.querySelector("#bcBackdrop")?.classList.contains("open"))
           this._closeBarcode();
         else if(this._modalItem)this._closeOptions();
         else this.shadowRoot.querySelector("#sheet")?.classList.remove("open");};
@@ -904,6 +1266,74 @@ class JarvisShoppingCard extends HTMLElement{
     .optSave{border:0;background:#ffc107;color:#1c1c1e;font-weight:800;min-width:104px}
     @media(max-width:380px){.optActions button{padding:12px 11px;font-size:14px}
       .optSave{min-width:88px}.optRow{grid-template-columns:88px 1fr}}
+
+    .actionRow .loyaltyBtn{margin-top:10px;border:0;cursor:pointer;
+      border-radius:999px;padding:12px 10px;font-weight:700;font-size:13px;
+      background:rgba(124,92,255,.22);color:#c9bcff;white-space:nowrap}
+    .actionRow .loyaltyBtn:active{transform:scale(.97)}
+    @media(max-width:430px){.actionRow{flex-wrap:wrap}
+      .actionRow .catalogBtn{flex:1 1 42%}.actionRow .barcodeBtn{flex:1 1 42%}
+      .actionRow .loyaltyBtn{flex:1 1 100%}}
+    .loyalGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(max-width:360px){.loyalGrid{grid-template-columns:1fr}}
+    .loyalCard{border:0;border-radius:20px;min-height:112px;padding:14px;
+      color:#fff;text-align:left;position:relative;overflow:hidden;
+      cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;
+      user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    .loyalCard:after{content:"";position:absolute;right:-28px;bottom:-42px;
+      width:105px;height:105px;border-radius:50%;background:rgba(255,255,255,.16)}
+    .loyalCard:active{transform:scale(.98)}
+    .loyalIco{font-size:30px;line-height:1.15}
+    .loyalStore{font-size:16px;font-weight:850;margin-top:7px;line-height:1.2}
+    .loyalMeta{font-size:12px;opacity:.9;margin-top:2px}
+    .loyalChip{display:inline-block;margin-top:9px;padding:3px 8px;
+      border-radius:999px;background:rgba(0,0,0,.24);font-size:11px;font-weight:800}
+    .loyalEdit{position:absolute;top:9px;right:9px;z-index:1;width:32px;height:32px;
+      border:0;border-radius:50%;background:rgba(0,0,0,.24);color:#fff;
+      font-size:15px;cursor:pointer}
+    .loyalAdd{width:100%;margin-top:10px;border:1.5px dashed var(--divider-color,#48484e);
+      border-radius:20px;padding:15px;background:transparent;color:#ffc107;
+      font:800 14px inherit;cursor:pointer}
+    .loyBackdrop{position:fixed;inset:0;background:#000;display:none;
+      align-items:center;justify-content:center;z-index:1002;padding:14px;
+      box-sizing:border-box}
+    .loyBackdrop.open{display:flex}
+    .loyFull{background:#fff;color:#111;border-radius:24px;width:min(430px,100%);
+      max-height:94dvh;overflow:auto;text-align:center;position:relative;
+      filter:brightness(1.18) contrast(1.04)}
+    .loyFullTop{padding:18px;color:#fff;text-align:left;display:flex;
+      align-items:center;gap:12px}
+    .loyFullTop .ico{font-size:34px}
+    .loyFullTop h2{margin:0;font-size:22px;line-height:1.2}
+    .loyFullTop p{margin:2px 0 0;opacity:.92;font-size:13px}
+    .loyFullBody{padding:16px 18px 20px}
+    .loyCode{font:800 19px ui-monospace,Menlo,monospace;letter-spacing:2px;
+      margin-top:10px;word-break:break-all}
+    .loyHint{color:#555;font-size:13px;margin-top:6px}
+    .loyFormat{color:#777;font-size:12px;margin-top:4px}
+    .loyLum{margin-top:14px;background:#fff3c4;color:#6b5200;
+      border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px}
+    .loyNoCode{padding:24px 10px;color:#555;font-weight:700}
+    .loyFullActions{display:flex;gap:9px;margin-top:16px}
+    .loyFullActions button{flex:1;border:0;border-radius:999px;padding:12px;
+      font:800 14px inherit;cursor:pointer;background:#2c2c2e;color:#fff}
+    .loyFullActions .primary{background:#ffc107;color:#1c1c1e}
+    .loySeg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .loySeg button{border:0;border-radius:14px;padding:12px;
+      background:var(--secondary-background-color,#2c2c2e);color:inherit;
+      font:800 13px inherit;cursor:pointer}
+    .loySeg button.sel{background:#ffc107;color:#1c1c1e}
+    .loyColors{display:flex;gap:10px;flex-wrap:wrap}
+    .loyColors button{width:38px;height:38px;border-radius:50%;
+      border:3px solid transparent;cursor:pointer;padding:0}
+    .loyColors button.sel{border-color:#fff;box-shadow:0 0 0 2px #ffc107}
+    .loyPreviewWrap{margin-top:12px;border-radius:18px;overflow:hidden;
+      background:#000}
+    .loyPreviewWrap img{width:100%;max-height:260px;object-fit:contain;display:block}
+    .loyImageResults{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+    .loyImageResults button{border:0;border-radius:14px;padding:11px 13px;
+      background:var(--secondary-background-color,#2c2c2e);color:inherit;
+      font:700 13px inherit;text-align:left;cursor:pointer;word-break:break-all}
     .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);z-index:1000;
       background:#2c2c2e;color:#e8eaf0;font-weight:600;font-size:14px;padding:11px 18px;
       border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .25s ease;
@@ -921,6 +1351,12 @@ class JarvisShoppingCard extends HTMLElement{
     <div class="actionRow">
       <button class="catalogBtn" id="openCatalog">📚 Catalogo</button>
       <button class="barcodeBtn" id="openBarcode" title="Aggiungi da codice a barre">📷 Codice a barre</button>
+      <button class="loyaltyBtn" id="openLoyalty" title="Carte fedeltà">💳 Carte fedeltà</button>
+    </div>
+    <div id="loyaltySection">
+      <div class="section">💳 Carte fedeltà <span class="n" id="loyaltyCount"></span></div>
+      <div class="loyalGrid" id="loyaltyGrid"></div>
+      <button class="loyalAdd" id="loyAdd">＋ Aggiungi carta</button>
     </div>
     <div class="section">Da comprare <span class="n" id="activeCount"></span></div>
     <div class="grid" id="activeGrid"></div>
@@ -991,7 +1427,13 @@ class JarvisShoppingCard extends HTMLElement{
         <p class="bcStatus" id="bcStatus" role="status"></p>
         <div class="bcRow">
           <button class="bcBtn" id="bcScanBtn" type="button">📷 Avvia camera</button>
+          <button class="bcBtn ghost" id="bcImageBtn" type="button">🖼️ Importa foto</button>
+          <input id="bcImageFile" type="file" accept="image/*" hidden>
         </div>
+        <div class="loyPreviewWrap" id="bcPreviewWrap" style="display:none">
+          <img id="bcPreview" alt="Anteprima immagine codice prodotto">
+        </div>
+        <div class="loyImageResults" id="bcImageResults"></div>
         <label class="optLabel" for="bcCode">Codice (EAN/UPC)</label>
         <div class="bcRow" style="margin-top:0">
           <input class="optInput" id="bcCode" type="text" inputmode="numeric"
@@ -1005,6 +1447,86 @@ class JarvisShoppingCard extends HTMLElement{
               placeholder="Es. Nutella">
             <button class="bcBtn" id="bcConfirmBtn" type="button">Associa e aggiungi</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="loyBackdrop" id="loyBackdrop">
+      <div class="loyFull" role="dialog" aria-modal="true" aria-label="Carta fedeltà">
+        <div class="loyFullTop" id="loyFullTop"><span class="ico" id="loyFullIco">💳</span>
+          <div style="min-width:0"><h2 id="loyFullStore"></h2>
+          <p id="loyFullMeta"></p></div>
+          <button class="optClose" id="loyClose" aria-label="Chiudi"
+            style="margin-left:auto;background:rgba(0,0,0,.22);color:#fff">✕</button></div>
+        <div class="loyFullBody">
+          <div id="loyBarcode"></div>
+          <div id="loyQr" style="margin-top:14px"></div>
+          <div class="loyCode" id="loyFullCode"></div>
+          <div class="loyHint">Mostra questo codice in cassa</div>
+          <div class="loyFormat" id="loyFormat"></div>
+          <div class="loyLum">☀️ Contrasto massimo · alza la luminosità del telefono</div>
+          <div class="loyFullActions">
+            <button id="loyEditBtn" type="button">✎ Modifica</button>
+            <button class="primary" id="loyDoneBtn" type="button">Fatto</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="optBackdrop" id="loyFormBackdrop">
+      <div class="optSheet" role="dialog" aria-modal="true" aria-label="Carta fedeltà">
+        <div class="optGrab"></div>
+        <div class="optHead"><div class="optTile" style="background:#7c5cff">💳</div>
+          <div style="min-width:0"><div class="optName" id="loyFormTitle">＋ Aggiungi carta</div>
+          <div class="optState">Scansione, foto/screenshot o codice manuale</div></div>
+          <button class="optClose" id="loyFormClose" aria-label="Chiudi">✕</button></div>
+        <div class="bcRow">
+          <button class="bcBtn" id="loyScanBtn" type="button">📷 Scansiona carta</button>
+          <button class="bcBtn ghost" id="loyImageBtn" type="button">🖼️ Importa foto</button>
+          <input id="loyImageFile" type="file" accept="image/*" hidden>
+        </div>
+        <div class="bcVideoWrap" id="loyScanWrap" style="display:none">
+          <video id="loyVideo" playsinline muted></video>
+        </div>
+        <div class="loyPreviewWrap" id="loyPreviewWrap" style="display:none">
+          <img id="loyPreview" alt="Anteprima foto carta fedeltà">
+        </div>
+        <div class="loyImageResults" id="loyImageResults"></div>
+        <p class="bcStatus" id="loyFormStatus" role="status"></p>
+        <label class="optLabel" for="loyStore">Nome negozio</label>
+        <input class="optInput" id="loyStore" type="text" autocomplete="off"
+          placeholder="Es. Supermercato">
+        <label class="optLabel" for="loyCode">Codice carta</label>
+        <input class="optInput" id="loyCode" type="text" autocomplete="off"
+          placeholder="Codice barcode o contenuto QR">
+        <label class="optLabel" for="loyFormatSel">Formato da mostrare</label>
+        <select class="optSelect" id="loyFormatSel">
+          <option value="auto">Automatico</option>
+          <option value="code_128">Code 128</option>
+          <option value="ean_13">EAN-13</option>
+          <option value="ean_8">EAN-8</option>
+          <option value="upc_a">UPC-A</option>
+          <option value="upc_e">UPC-E (mostrato Code 128)</option>
+          <option value="code_39">Code 39 (mostrato Code 128)</option>
+          <option value="qr_code">QR</option>
+        </select>
+        <label class="optLabel" for="loyIcon">Icona</label>
+        <input class="optInput" id="loyIcon" type="text" autocomplete="off" maxlength="16">
+        <label class="optLabel">Colore</label>
+        <div class="loyColors" id="loyColorGrid"></div>
+        <input id="loyColor" type="hidden" value="#7c5cff">
+        <label class="optLabel">Visibilità</label>
+        <div class="loySeg" id="loyVisRow">
+          <button type="button" data-vis="family">👨‍👩‍👧 Condivisa famiglia</button>
+          <button type="button" data-vis="personal">🔒 Personale</button>
+        </div>
+        <input id="loyVisibility" type="hidden" value="family">
+        <p class="optStatus">Personale = visibile solo a te, controllo lato
+          server. Famiglia = visibile agli utenti autenticati di casa.</p>
+        <div class="optActions">
+          <button class="optDelete" id="loyDelete">Elimina</button>
+          <span class="optSpacer"></span>
+          <button class="optCancel" id="loyCancel">Annulla</button>
+          <button class="optSave" id="loySave">Salva</button>
         </div>
       </div>
     </div>
@@ -1059,9 +1581,13 @@ class JarvisShoppingCard extends HTMLElement{
       catch(e){}});
     this._bindOptions();
     this._bindBarcode();
+    this._bindLoyalty();
+    q("#loyDoneBtn")?.addEventListener("click",()=>this._closeLoyaltyCheckout());
   }
   disconnectedCallback(){
-    this._stopScan();
+    this._stopScan();this._stopLoyaltyScan();this._closeLoyaltyCheckout();
+    if(this._loyaltyPreviewUrl)URL.revokeObjectURL(this._loyaltyPreviewUrl);
+    if(this._bcPreviewUrl)URL.revokeObjectURL(this._bcPreviewUrl);
     if(this._optEsc){document.removeEventListener("keydown",this._optEsc);this._optEsc=null;}
   }
 }
