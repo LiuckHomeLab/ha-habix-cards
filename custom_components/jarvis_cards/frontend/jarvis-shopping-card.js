@@ -15,7 +15,25 @@ const jsNorm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u
 const JS_BY_NORM=new Map();
 JS_CATALOG.forEach((sec,si)=>sec.items.forEach(([name,icon,score])=>{
   const k=jsNorm(name); if(!JS_BY_NORM.has(k))JS_BY_NORM.set(k,{name,icon,color:sec.color,section:sec.name,si,score});}));
+// Associazioni icona/categoria personalizzate: persistenti lato HA (Store
+// dell'integrazione, comandi websocket jarvis_cards/shopping_associations/*),
+// condivise da tutti i telefoni. localStorage è solo fallback/mirror se il
+// backend non risponde. Chiave: nome normalizzato.
+let JS_ASSOC={};
+const JS_CAT_COLOR={};JS_CATALOG.forEach(sec=>{JS_CAT_COLOR[sec.name]=sec.color;});
+JS_CAT_COLOR["Tuoi articoli"]="#78909c";
+function jsAssocEntry(raw){
+  const rec=JS_ASSOC[jsNorm(raw)];if(!rec)return null;
+  const si=JS_CATALOG.findIndex(sec=>sec.name===rec.category);
+  return{name:rec.catalog_name||rec.name||raw,icon:rec.icon,
+    color:rec.color||JS_CAT_COLOR[rec.category]||"#78909c",
+    section:rec.category||"Tuoi articoli",si,assoc:true};
+}
 function jsPredict(raw){
+  const assoc=jsAssocEntry(raw);if(assoc)return assoc;
+  return jsPredictCatalog(raw);
+}
+function jsPredictCatalog(raw){
   const k=jsNorm(raw); if(!k)return null;
   try{const mem=JSON.parse(localStorage.getItem("jarvis-shopping-icons")||"{}");
     if(mem[k]&&JS_BY_NORM.has(mem[k]))return JS_BY_NORM.get(mem[k]);}catch(e){}
@@ -41,9 +59,17 @@ const jsLook=name=>{const p=jsPredict(name);
   return p?{icon:p.icon,color:p.color}:{icon:"🛒",color:"#78909c"};};
 
 class JarvisShoppingCard extends HTMLElement{
-  constructor(){super();this.attachShadow({mode:"open"});this._items=null;this._cat=null;this._search="";}
-  setConfig(config){this._config={entity:"todo.casa",...config};this._built=false;this._items=null;this._render();this._fetch();}
+  static getConfigElement(){return document.createElement("jarvis-shopping-card-editor");}
+  static getStubConfig(hass){
+    const todo=Object.keys(hass?.states||{}).find(id=>id.startsWith("todo."));
+    return{entity:todo||"todo.casa"};}
+  constructor(){super();this.attachShadow({mode:"open"});this._items=null;this._cat=null;this._search="";
+    this._assocLoaded=false;this._assocSource=null;this._assocVersion=0;this._modalItem=null;
+    this._optQty=1;this._optIcons=[];}
+  setConfig(config){this._config={entity:"todo.casa",...config};this._built=false;this._items=null;
+    this._sig=null;this._assocLoaded=false;this._render();this._fetch();this._loadAssociations();}
   set hass(hass){this._hass=hass;
+    if(!this._assocLoaded)this._loadAssociations();
     const st=hass?.states[this._config?.entity];
     if(st&&st.last_updated!==this._seen){this._seen=st.last_updated;this._fetch();}
     this._render();}
@@ -60,6 +86,70 @@ class JarvisShoppingCard extends HTMLElement{
       this._err=null;
     }catch(e){this._err=(e&&e.message)||"Lista non raggiungibile";}
     this._fetching=false; this._render();
+  }
+  _localAssocMirror(){
+    try{localStorage.setItem("jarvis-shopping-associations",JSON.stringify(JS_ASSOC));}catch(e){}
+  }
+  _legacyLocalAssociations(){
+    // Vecchio formato sul dispositivo: {nome: chiave catalogo} + mirror nuovo.
+    const out={};
+    try{const mirror=JSON.parse(localStorage.getItem("jarvis-shopping-associations")||"{}");
+      if(mirror&&typeof mirror==="object")Object.assign(out,mirror);}catch(e){}
+    try{const mem=JSON.parse(localStorage.getItem("jarvis-shopping-icons")||"{}");
+      for(const[k,catalogKey]of Object.entries(mem||{})){
+        if(out[k])continue;
+        const entry=JS_BY_NORM.get(catalogKey);if(!entry)continue;
+        out[k]={name:k,icon:entry.icon,category:entry.section,
+          color:entry.color,catalog_name:entry.name};}
+    }catch(e){}
+    return out;
+  }
+  async _loadAssociations(){
+    if(this._assocLoaded||!this._hass)return;
+    this._assocLoaded=true;
+    const local=this._legacyLocalAssociations();
+    try{
+      const resp=await this._hass.callWS({type:"jarvis_cards/shopping_associations/get"});
+      JS_ASSOC=(resp&&resp.associations)||{};
+      this._assocSource="ha";
+      // Migrazione una tantum: le associazioni nate su questo telefono
+      // salgono in HA se lì mancano, così le vedono anche gli altri.
+      for(const[k,rec]of Object.entries(local)){
+        if(JS_ASSOC[k])continue;
+        try{const saved=await this._hass.callWS({type:"jarvis_cards/shopping_associations/set",
+          name:rec.name||k,icon:rec.icon,category:rec.category,
+          color:rec.color||null,catalog_name:rec.catalog_name||null});
+          if(saved?.association)JS_ASSOC[k]=saved.association;
+        }catch(e){/* record locale non valido: resta solo sul telefono */}
+      }
+    }catch(e){
+      // Backend vecchio/non raggiungibile: fallback sul dispositivo.
+      JS_ASSOC=local;this._assocSource="local";
+    }
+    this._localAssocMirror();
+    this._assocVersion++;this._sig=null;this._render();
+  }
+  async _saveAssociation(name,icon,category,color,catalogName){
+    const key=jsNorm(name);if(!key)return;
+    JS_ASSOC[key]={name,icon,category,color:color||JS_CAT_COLOR[category]||null,
+      catalog_name:catalogName||null};
+    this._localAssocMirror();this._assocVersion++;this._sig=null;
+    try{
+      const saved=await this._hass.callWS({type:"jarvis_cards/shopping_associations/set",
+        name,icon,category,color:JS_ASSOC[key].color,catalog_name:catalogName||null});
+      if(saved?.association)JS_ASSOC[key]=saved.association;
+      this._assocSource="ha";
+    }catch(e){this._assocSource="local";}
+    this._localAssocMirror();this._render();
+  }
+  async _deleteAssociation(name){
+    const key=jsNorm(name);if(!JS_ASSOC[key])return;
+    delete JS_ASSOC[key];
+    this._localAssocMirror();this._assocVersion++;this._sig=null;
+    try{await this._hass.callWS({type:"jarvis_cards/shopping_associations/delete",name});
+      this._assocSource="ha";}
+    catch(e){this._assocSource="local";}
+    this._render();
   }
   async _svc(service,data){
     try{await this._hass.callService("todo",service,{entity_id:this._config.entity,...data});}
@@ -85,9 +175,9 @@ class JarvisShoppingCard extends HTMLElement{
       else this._toast(`🛒 ${existing.summary} è già in lista`);return;}
     const p=jsPredict(name);
     const final=(p&&jsNorm(p.name)===jsNorm(name))?p.name:name;
-    if(p){try{const mem=JSON.parse(localStorage.getItem("jarvis-shopping-icons")||"{}");
-      mem[jsNorm(final)]=jsNorm(p.name);
-      localStorage.setItem("jarvis-shopping-icons",JSON.stringify(mem));}catch(e){}}
+    if(p&&!p.assoc&&(jsNorm(p.name)!==jsNorm(final)||p.section==="Tuoi articoli"))
+      void this._saveAssociation(final,p.icon,p.section,p.color,
+        jsNorm(p.name)===jsNorm(final)?null:p.name);
     await this._svc("add_item",{item:final});
     this._toast(`➕ ${final} aggiunto`);
   }
@@ -103,6 +193,11 @@ class JarvisShoppingCard extends HTMLElement{
     if(!this._built){this._built=true;this._build();}
     const active=this._active(),done=this._done();
     const title=this._config.title||this._hass?.states[this._config.entity]?.attributes.friendly_name||"Casa";
+    // cat/search esclusi: il catalogo si aggiorna da sé (swipe/ricerca) e
+    // includerli ricostruirebbe la griglia catalogo perdendo lo scroll.
+    const sig=JSON.stringify([this._config,title,this._items,this._err,
+      this._assocVersion]);
+    if(sig===this._sig)return;this._sig=sig;
     const q=s=>this.shadowRoot.querySelector(s);
     q(".title").textContent=title;
     q("#activeCount").textContent=active.length?`(${active.length})`:"";
@@ -128,19 +223,125 @@ class JarvisShoppingCard extends HTMLElement{
       el.addEventListener("click",()=>{if(!long)this._toggle(item);});
     });
   }
+  // Modale opzioni articolo (pressione lunga): quantità/nota, icona e
+  // categoria personalizzate, elimina con conferma in due tocchi.
+  // Esc o tocco fuori chiudono senza salvare.
   _options(item){
-    const note=prompt(`Opzioni per “${item.summary}”\nNota/quantità (vuota = nessuna).\nScrivi ELIMINA per rimuoverlo.`,
-      item.description||"");
-    if(note===null)return;
-    if(note.trim().toUpperCase()==="ELIMINA"){
+    this._modalItem=item;this._deleteArm=false;
+    const q=s=>this.shadowRoot.querySelector(s);
+    const assoc=jsAssocEntry(item.summary);
+    const look=jsLook(item.summary);
+    const pred=jsPredictCatalog(item.summary);
+    q("#optName").textContent=item.summary;
+    // Quantità separata dalla nota: "×2 · senza lattosio" -> stepper 2.
+    const desc=String(item.description||"").trim();
+    const qtyMatch=desc.match(/^[×x]\s*(\d{1,2})\s*(?:[·\-,]\s*)?(.*)$/i);
+    this._optQty=qtyMatch?Math.min(99,Math.max(1,parseInt(qtyMatch[1],10))):1;
+    q("#optNote").value=qtyMatch?(qtyMatch[2]||"").trim():desc;
+    q("#optIcon").value=look.icon;
+    q("#optCategory").value=assoc?.section||pred?.section||"Tuoi articoli";
+    const suggest=q("#optSuggest");
+    if(pred&&(pred.icon!==look.icon||pred.section!==q("#optCategory").value)){
+      suggest.style.display="";
+      suggest.innerHTML=`Usa suggerita <span class="sugIco">${jsIconHtml(pred.icon)}</span> ${jsEsc(pred.section)}`;
+      suggest.onclick=()=>{q("#optIcon").value=pred.icon;
+        q("#optCategory").value=pred.section;this._syncOptPreview();};
+    }else suggest.style.display="none";
+    const common=["🥛","🧀","🍞","🍅","🍎","🥚","🍝","☕","🧴","🧻","🍫","🛒"];
+    this._optIcons=[...new Set([look.icon,pred?.icon,...common].filter(Boolean))].slice(0,12);
+    q("#optAssocStatus").textContent=this._assocSource==="ha"
+      ?"Categoria e icona scelte vengono ricordate per questo prodotto su tutti i telefoni."
+      :"Backend associazioni non raggiungibile: categoria e icona restano su questo telefono.";
+    this._syncOptPreview();
+    q("#optBackdrop").classList.add("open");
+  }
+  _syncOptPreview(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const icon=q("#optIcon").value.trim()||"🛒";
+    const category=q("#optCategory").value;
+    const tile=q("#optTile");
+    tile.style.background=JS_CAT_COLOR[category]||"#78909c";
+    tile.innerHTML=jsIconHtml(icon);
+    q("#optQtyVal").textContent=this._optQty;
+    const item=this._modalItem;
+    q("#optState").textContent=category+" · "+
+      (item?.status==="completed"?"ultimo acquisto":"in lista");
+    const grid=q("#optIconGrid");
+    grid.innerHTML=this._optIcons.map(i=>
+      `<button type="button" data-icon="${jsEsc(i)}" class="${i===icon?"on":""}"
+        aria-label="Icona ${jsEsc(i)}">${jsIconHtml(i)}</button>`).join("");
+    grid.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+      q("#optIcon").value=b.dataset.icon;this._syncOptPreview();}));
+    const del=q("#optDelete");
+    del.textContent=this._deleteArm?"Confermi? Elimina":"Elimina";
+    del.classList.toggle("arm",!!this._deleteArm);
+  }
+  _closeOptions(){
+    this._modalItem=null;this._deleteArm=false;
+    this.shadowRoot.querySelector("#optBackdrop")?.classList.remove("open");
+  }
+  async _saveOptions(){
+    const item=this._modalItem;if(!item)return;
+    const q=s=>this.shadowRoot.querySelector(s);
+    const noteText=q("#optNote").value.trim();
+    const note=this._optQty>1
+      ?"×"+this._optQty+(noteText?" · "+noteText:""):noteText;
+    const icon=q("#optIcon").value.trim()||"🛒";
+    const category=q("#optCategory").value;
+    const pred=jsPredictCatalog(item.summary);
+    const isDefault=pred&&pred.icon===icon&&pred.section===category;
+    this._closeOptions();
+    if(note!==(item.description||""))
+      await this._svc("update_item",{item:item.uid||item.summary,
+        description:note||null});
+    if(isDefault){
+      if(JS_ASSOC[jsNorm(item.summary)])await this._deleteAssociation(item.summary);
+    }else{
+      await this._saveAssociation(item.summary,icon,category,
+        JS_CAT_COLOR[category],pred&&jsNorm(pred.name)!==jsNorm(item.summary)?pred.name:null);
+    }
+    this._toast(`✅ ${item.summary} aggiornato`);
+  }
+  _bindOptions(){
+    const q=s=>this.shadowRoot.querySelector(s);
+    const backdrop=q("#optBackdrop");
+    q("#optCategory").innerHTML=[...JS_CATALOG.map(sec=>sec.name),"Tuoi articoli"]
+      .map(name=>`<option value="${jsEsc(name)}">${jsEsc(name)}</option>`).join("");
+    backdrop.addEventListener("click",e=>{if(e.target===backdrop)this._closeOptions();});
+    q("#optClose").addEventListener("click",()=>this._closeOptions());
+    q("#optCancel").addEventListener("click",()=>this._closeOptions());
+    q("#optSave").addEventListener("click",()=>this._saveOptions());
+    q("#optDelete").addEventListener("click",()=>{
+      const item=this._modalItem;if(!item)return;
+      if(!this._deleteArm){this._deleteArm=true;this._syncOptPreview();return;}
+      this._closeOptions();
       this._svc("remove_item",{item:item.uid||item.summary});
-      this._toast(`🗑️ ${item.summary} eliminato`);return;}
-    this._svc("update_item",{item:item.uid||item.summary,description:note.trim()||null});
+      this._toast(`🗑️ ${item.summary} eliminato`);});
+    ["#optIcon","#optCategory"].forEach(sel=>
+      q(sel).addEventListener("input",()=>this._syncOptPreview()));
+    q("#optNote").addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();this._saveOptions();}});
+    q("#optIcon").addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();this._saveOptions();}});
+    q("#optQtyMinus").addEventListener("click",()=>{
+      this._optQty=Math.max(1,this._optQty-1);this._syncOptPreview();});
+    q("#optQtyPlus").addEventListener("click",()=>{
+      this._optQty=Math.min(99,this._optQty+1);this._syncOptPreview();});
+    if(!this._optEsc){
+      this._optEsc=e=>{
+        if(e.key!=="Escape")return;
+        if(this._modalItem)this._closeOptions();
+        else this.shadowRoot.querySelector("#sheet")?.classList.remove("open");};
+      document.addEventListener("keydown",this._optEsc);
+    }
   }
   _suggest(q){
     const box=this.shadowRoot.querySelector("#suggest"); const k=jsNorm(q);
     if(k.length<2){box.innerHTML="";box.style.display="none";return;}
-    const hits=[...JS_BY_NORM.values()].filter(v=>jsNorm(v.name).includes(k))
+    const custom=Object.values(JS_ASSOC)
+      .filter(rec=>rec.name&&!JS_BY_NORM.has(jsNorm(rec.name)))
+      .map(rec=>({name:rec.name,icon:rec.icon,color:rec.color,section:rec.category,score:0}));
+    const hits=[...custom,...JS_BY_NORM.values()].filter(v=>jsNorm(v.name).includes(k))
       .sort((a,b)=>(jsNorm(a.name).startsWith(k)?0:1)-(jsNorm(b.name).startsWith(k)?0:1)||b.score-a.score)
       .slice(0,6);
     box.innerHTML=hits.map(v=>`<button data-name="${jsEsc(v.name)}">
@@ -204,7 +405,10 @@ class JarvisShoppingCard extends HTMLElement{
       const next=items[items.indexOf(v)+1];
       if(!next||(jsNorm(next.name)[0]||"#").toUpperCase()!==L)html+="</div>";
     }
-    this.shadowRoot.querySelector("#catBody").innerHTML=html||`<div class="noRes">Nessun articolo trovato</div>`;
+    const catBody=this.shadowRoot.querySelector("#catBody");
+    const keepScroll=catBody.scrollTop;
+    catBody.innerHTML=html||`<div class="noRes">Nessun articolo trovato</div>`;
+    catBody.scrollTop=keepScroll;
     this.shadowRoot.querySelectorAll(".catTile").forEach(b=>
       b.addEventListener("click",()=>{
         if(Date.now()<(this._suppressCatClickUntil||0))return; // era uno swipe
@@ -322,6 +526,57 @@ class JarvisShoppingCard extends HTMLElement{
     .azRail button{border:0;background:transparent;color:var(--secondary-text-color,#9aa3b2);
       font-weight:800;font-size:10px;cursor:pointer;padding:1px 4px}
     .noRes{text-align:center;color:var(--secondary-text-color,#9aa3b2);padding:30px 10px}
+    .optBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);
+      display:none;align-items:flex-end;justify-content:center;z-index:1001;padding:0}
+    .optBackdrop.open{display:flex}
+    .optSheet{background:var(--ha-card-background,var(--card-background-color,#1c1f27));
+      color:var(--primary-text-color,#e8eaf0);border:1px solid var(--divider-color,#34343a);
+      border-radius:28px 28px 0 0;width:min(520px,100%);max-height:92dvh;overflow:auto;
+      padding:18px 18px 24px;box-sizing:border-box;animation:optUp .25s ease}
+    @media(min-width:640px){.optBackdrop{align-items:center;padding:20px}
+      .optSheet{border-radius:28px}.optGrab{display:none}}
+    @keyframes optUp{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
+    .optGrab{width:42px;height:5px;border-radius:99px;background:#444;margin:0 auto 14px}
+    .optHead{display:flex;align-items:center;gap:12px}
+    .optTile{width:56px;height:56px;border-radius:18px;flex:none;display:grid;place-items:center;
+      font-size:30px;color:#fff;position:relative}
+    .optTile .icoBadge{font-size:.42em}
+    .optName{font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+    .optState{font-size:13px;color:var(--secondary-text-color,#9aa3b2);margin-top:2px}
+    .optClose{margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;flex:none;
+      background:var(--secondary-background-color,#2c2c2e);color:inherit;font-size:18px;cursor:pointer}
+    .optLabel{display:block;font-size:13px;font-weight:700;letter-spacing:.04em;
+      text-transform:uppercase;color:var(--secondary-text-color,#9aa3b2);margin:18px 2px 8px}
+    .optInput,.optSelect{width:100%;box-sizing:border-box;border:1px solid var(--divider-color,#3a3f4a);
+      border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;
+      background:var(--secondary-background-color,#24272f);color:inherit;outline:0}
+    .optInput:focus,.optSelect:focus{border-color:#ffc107}
+    .stepper{display:flex;align-items:center;gap:14px}
+    .stepper button{width:44px;height:44px;border-radius:50%;border:0;flex:none;cursor:pointer;
+      background:var(--secondary-background-color,#2c2c2e);color:inherit;font-size:22px;font-weight:800}
+    .stepper button:active{transform:scale(.94)}
+    .qtyVal{font-size:24px;font-weight:800;min-width:34px;text-align:center;
+      font-variant-numeric:tabular-nums}
+    .qtyUnit{color:var(--secondary-text-color,#9aa3b2);font-size:14px}
+    .iconGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:9px}
+    .iconGrid button{position:relative;border:2px solid transparent;border-radius:16px;cursor:pointer;
+      background:var(--secondary-background-color,#2c2c2e);color:inherit;font-size:25px;
+      padding:9px 0;display:grid;place-items:center;line-height:1.15}
+    .iconGrid button.on{border-color:#ffc107;background:rgba(255,193,7,.14)}
+    .optRow{display:grid;grid-template-columns:104px 1fr;gap:9px}
+    .optSuggest{margin-top:9px;border:0;cursor:pointer;border-radius:999px;padding:8px 13px;
+      font-weight:700;font-size:13px;background:rgba(255,193,7,.14);color:#ffc107;
+      display:inline-flex;align-items:center;gap:7px}
+    .optStatus{font-size:12px;line-height:1.45;color:var(--secondary-text-color,#9aa3b2);margin:12px 2px 0}
+    .optActions{display:flex;gap:9px;margin-top:20px;align-items:center}
+    .optActions button{border-radius:16px;padding:13px 16px;font-size:15px;cursor:pointer;font:inherit}
+    .optDelete{border:1px solid rgba(255,107,94,.55);background:transparent;color:#ff8a7d;font-weight:700}
+    .optDelete.arm{background:#a33b3b;border-color:#a33b3b;color:#fff}
+    .optSpacer{flex:1}
+    .optCancel{border:0;background:var(--secondary-background-color,#2c2c2e);color:inherit}
+    .optSave{border:0;background:#ffc107;color:#1c1c1e;font-weight:800;min-width:104px}
+    @media(max-width:380px){.optActions button{padding:12px 11px;font-size:14px}
+      .optSave{min-width:88px}.optRow{grid-template-columns:88px 1fr}}
     .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);z-index:1000;
       background:#2c2c2e;color:#e8eaf0;font-weight:600;font-size:14px;padding:11px 18px;
       border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .25s ease;
@@ -352,6 +607,40 @@ class JarvisShoppingCard extends HTMLElement{
       <div class="chips" id="catChips"></div>
       <div class="catWrap"><div class="catBody" id="catBody"></div><div class="azRail" id="azRail"></div></div>
     </div></div>
+    <div class="optBackdrop" id="optBackdrop">
+      <div class="optSheet" role="dialog" aria-modal="true" aria-label="Opzioni articolo">
+        <div class="optGrab"></div>
+        <div class="optHead"><div class="optTile" id="optTile">🛒</div>
+          <div style="min-width:0"><div class="optName" id="optName"></div>
+          <div class="optState" id="optState"></div></div>
+          <button class="optClose" id="optClose" aria-label="Chiudi">✕</button></div>
+        <label class="optLabel">Quantità</label>
+        <div class="stepper">
+          <button type="button" id="optQtyMinus" aria-label="Diminuisci">−</button>
+          <span class="qtyVal" id="optQtyVal">1</span>
+          <button type="button" id="optQtyPlus" aria-label="Aumenta">+</button>
+          <span class="qtyUnit">confezioni</span>
+        </div>
+        <label class="optLabel" for="optNote">Nota</label>
+        <input class="optInput" id="optNote" type="text" autocomplete="off"
+          placeholder="Es. senza lattosio, in offerta…">
+        <label class="optLabel" for="optCategory">Categoria</label>
+        <select class="optSelect" id="optCategory" aria-label="Categoria"></select>
+        <label class="optLabel">Icona associata</label>
+        <div class="iconGrid" id="optIconGrid"></div>
+        <input class="optInput" id="optIcon" type="text" autocomplete="off"
+          maxlength="24" aria-label="Icona personalizzata (emoji, badge con +)"
+          title="Emoji personalizzata, mini-badge con +">
+        <button class="optSuggest" id="optSuggest" style="display:none"></button>
+        <p class="optStatus" id="optAssocStatus"></p>
+        <div class="optActions">
+          <button class="optDelete" id="optDelete">Elimina</button>
+          <span class="optSpacer"></span>
+          <button class="optCancel" id="optCancel">Annulla</button>
+          <button class="optSave" id="optSave">Salva</button>
+        </div>
+      </div>
+    </div>
     <div class="toast"></div>`;
     const q=s=>this.shadowRoot.querySelector(s);
     const input=q("#newItem");
@@ -401,10 +690,14 @@ class JarvisShoppingCard extends HTMLElement{
       try{if(navigator.share)await navigator.share({title:"Lista della spesa",text});
         else{await navigator.clipboard.writeText(text);this._toast("📋 Lista copiata");}}
       catch(e){}});
+    this._bindOptions();
+  }
+  disconnectedCallback(){
+    if(this._optEsc){document.removeEventListener("keydown",this._optEsc);this._optEsc=null;}
   }
 }
 try{if(!customElements.get("jarvis-shopping-card"))
   customElements.define("jarvis-shopping-card",JarvisShoppingCard);}catch(e){}
 window.customCards=window.customCards||[];
-window.customCards.push({type:"jarvis-shopping-card",name:"Jarvis Shopping",
+window.customCards.push({type:"jarvis-shopping-card",preview:true,name:"Jarvis Shopping",
   description:"Lista della spesa a tessere con catalogo per categorie (Bring/todo)"});

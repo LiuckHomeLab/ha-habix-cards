@@ -30,6 +30,10 @@ function jgEntitySig(hass,id){
 function jgEntitiesSig(hass,ids){
  return [...new Set((ids||[]).filter(Boolean))].map(id=>[id,jgEntitySig(hass,id)]);
 }
+function jgStubEntity(hass,domains,fallback){
+ const ids=Object.keys(hass?.states||{});
+ return ids.find(id=>domains.includes(id.split(".")[0]))||fallback;
+}
 function jgAgo(iso){
  if(!iso)return"";
  const min=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/60000));
@@ -291,6 +295,8 @@ function jgAggregateState(hass,entities){
  return"mixed";
 }
 class JarvisStatusCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-status-card-editor");}
+ static getStubConfig(hass){return{entity:jgStubEntity(hass,["sensor","binary_sensor"],"sensor.esempio"),name:"Stato"};}
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){
   if(!config.entity&&!config.entities&&!config.name)throw new Error("entity, entities o name richiesto");
@@ -566,6 +572,9 @@ function jgGridSpacing(value,fallback){
  return valid?parts.join(" "):fallback;
 }
 class JarvisGridCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-grid-card-editor");}
+ static getStubConfig(){return{columns:2,mobile_columns:1,cards:[
+  {type:"markdown",content:"**Prima card**"},{type:"markdown",content:"**Seconda card**"}]};}
  constructor(){super();this.attachShadow({mode:"open"});this._cards=[];this._buildToken=0;}
  setConfig(config){
   if(!Array.isArray(config.cards))throw new Error("cards richiesto");
@@ -707,6 +716,8 @@ function jlHexHs(hex){const n=parseInt(hex.slice(1),16),r=(n>>16&255)/255,g=(n>>
  return[(h+360)%360,mx?d/mx*100:0];}
 function jlTempColor(k){return k<3400?"#ffb46b":k<5000?"#ffe7c4":"#dbeafe";}
 class JarvisLightCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-light-card-editor");}
+ static getStubConfig(hass){return{entity:jgStubEntity(hass,["light"],"light.esempio")};}
  constructor(){super();this.attachShadow({mode:"open"});this._modalOpen=false;this._interacting=false;this._sendTimer=null;}
  setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._build();this._sync();}
  set hass(hass){this._hass=hass;if(!this._interacting)this._sync();}
@@ -931,6 +942,185 @@ class JarvisLightCard extends HTMLElement{
 }
 
 
+// Dettaglio allarme (Fracarro Defender e simili): con backend >=0.3.0
+// partizioni, linee, guasti e uscite arrivano dagli attributi del pannello;
+// con backend più vecchi si degrada ai binary_sensor linea/guasto scoperti
+// o configurati. Eventi recenti dal sensore dedicato configurabile
+// (events_entity, default sensor.fracarro_defender_ultimo_evento, attributo
+// events): se il sensore non esiste la sezione è assente, niente dati
+// inventati. Visibilità identica alla card allarme: chi non può armare né
+// disarmare non vede nulla; i permessi veri restano verificati lato server.
+function jgAlarmAllowed(hass,entityId){
+ const a=hass?.states[entityId]?.attributes||{},u=hass?.user||{};
+ const inList=l=>Array.isArray(l)&&u.id&&l.includes(u.id);
+ const def=!!a.default_admins&&!!u.is_admin;
+ const arm=def||inList(a.arm_users),disarm=def||inList(a.disarm_users);
+ return{arm,disarm,any:arm||disarm};
+}
+function jgAlarmLabel(state){
+ return{disarmed:"Disarmato",armed_away:"Armato",armed_home:"Armato parziale",
+  armed_night:"Armato notte",armed_vacation:"Armato vacanza",arming:"Inserimento…",
+  disarming:"Disinserimento…",pending:"In attesa…",triggered:"ALLARME",
+  unavailable:"Non disponibile",unknown:"Sconosciuto"}[state]||state||"—";
+}
+const JG_FAULT_SUFFIXES=["no_mains","low_battery","tamper","fault","overload"];
+function jgAlarmDetailData(hass,config){
+ const panel=hass?.states[config?.entity];
+ const a=panel?.attributes||{};
+ const states=hass?.states||{};
+ const pick=(configured,discover)=>{
+  const ids=Array.isArray(configured)&&configured.length?configured:discover();
+  return ids.filter(id=>states[id]);
+ };
+ const lineIds=pick(config?.line_entities,()=>Object.keys(states)
+  .filter(id=>id.startsWith("binary_sensor.")&&
+   "aperta"in(states[id].attributes||{})&&"esclusa"in(states[id].attributes||{}))
+  .sort((x,y)=>(parseInt(x.match(/(\d+)$/)?.[1])||0)-(parseInt(y.match(/(\d+)$/)?.[1])||0)));
+ const faultIds=pick(config?.fault_entities,()=>JG_FAULT_SUFFIXES
+  .map(s=>`binary_sensor.fracarro_defender_${s}`).filter(id=>states[id]));
+ const lineLabel={alarm:"In allarme",excluded:"Esclusa",bypassed:"Bypassata",
+  open:"Aperta",closed:"Chiusa"};
+ // Backend >=0.3.0: dettaglio completo negli attributi del pannello.
+ const lines=Array.isArray(a.lines)?a.lines.map(line=>{
+  const state=line.alarm?"alarm":line.excluded?"excluded":line.bypassed?"bypassed"
+   :line.open?"open":"closed";
+  return{number:line.number,name:line.name||`Linea ${line.number??""}`.trim(),
+   state,label:lineLabel[state]};
+ }):lineIds.map(id=>{
+  const st=states[id],at=st.attributes||{};
+  const state=at.allarme?"alarm":at.esclusa?"excluded":at.bypassata?"bypassata"
+   :(at.aperta||st.state==="on")?"open":"closed";
+  const fixed=state==="bypassata"?"bypassed":state;
+  return{id,name:at.friendly_name||id,state:fixed,label:lineLabel[fixed]};
+ });
+ const faultNames={tamper:"Tamper",low_battery:"Batteria",no_mains:"Rete 230V",
+  fault:"Guasto",overload:"Sovraccarico"};
+ const faults=(a.faults&&typeof a.faults==="object"&&!Array.isArray(a.faults))
+  ?JG_FAULT_SUFFIXES.filter(k=>k in a.faults)
+   .map(k=>({key:k,name:faultNames[k],active:!!a.faults[k]}))
+  :faultIds.map(id=>({id,
+   name:states[id].attributes?.friendly_name||id,
+   active:states[id].state==="on"}));
+ const outputs=Array.isArray(a.outputs)?a.outputs.map(out=>({
+  number:out.number,
+  name:out.name||`Uscita ${out.number??""}`.trim(),
+  type:out.type||null,manual:out.manual??null,
+  active:out.active??null,status:out.status||null,
+ })):null;
+ const eventsId=config?.events_entity||"sensor.fracarro_defender_ultimo_evento";
+ const eventSensor=states[eventsId];
+ const rawEvents=eventSensor?.attributes?.events;
+ const eventIcon=type=>({alarm_triggered:"🚨",alarm_cleared:"✅",
+  partition_armed:"🔒",partition_disarmed:"🔓",line_alarm_on:"🚪",
+  line_alarm_off:"🚪"}[type]||(String(type||"").endsWith("_on")?"⚠️":"✓"));
+ const events=eventSensor?(Array.isArray(rawEvents)?rawEvents:[]).slice(0,10).map(ev=>{
+  if(typeof ev==="string")return{time:"",icon:"•",text:ev};
+  const when=ev?.timestamp||ev?.time||ev?.when||"";
+  const parsed=when?new Date(when):null;
+  const time=parsed&&!isNaN(parsed)
+   ?parsed.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})
+   :String(when||"");
+  const label=String(ev?.label||ev?.description||ev?.message||ev?.type||"Evento");
+  const detail=ev?.detail?String(ev.detail):"";
+  return{time,icon:eventIcon(ev?.type),
+   text:detail&&!label.includes(detail)?`${label} · ${detail}`:label};
+ }):null;
+ return{
+  partitions:Array.isArray(a.partitions)?a.partitions:[],
+  lines,faults,outputs,events,lineIds,faultIds,eventsId,
+  linesTotal:a.lines_total??(lines.length||null),
+  linesOpen:a.lines_open??lines.filter(l=>l.state==="open"||l.state==="alarm").length,
+  linesExcluded:a.lines_excluded??lines.filter(l=>l.state==="excluded"||l.state==="bypassed").length,
+ };
+}
+const JG_ALARM_DETAIL_CSS=`
+ .ad-sec{margin-top:16px}
+ .ad-sec h3{margin:0 0 8px;font-size:13px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--secondary-text-color,#9aa3b2)}
+ .ad-parts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+ @media(max-width:380px){.ad-parts{grid-template-columns:1fr}}
+ .ad-part{background:var(--secondary-background-color,#2c2c2e);border-radius:18px;padding:12px;min-width:0}
+ .ad-part .ad-name{display:block;font-size:14.5px;font-weight:800;overflow-wrap:anywhere}
+ .ad-part .ad-chip{margin-top:7px}
+ .ad-rows{display:flex;flex-direction:column;gap:6px}
+ .ad-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#34c759}
+ .ad-dot.warn{background:#ffb340}.ad-dot.alarm{background:#ef5350}.ad-dot.muted{background:#636366}
+ .ad-faults{display:flex;flex-wrap:wrap;gap:7px}
+ .ad-out-meta{color:var(--secondary-text-color,#9aa3b2);font-size:12px}
+ .ad-row{display:flex;align-items:center;gap:10px;min-width:0;
+  background:var(--secondary-background-color,#24272f);border-radius:14px;padding:9px 12px}
+ .ad-row .ad-name{flex:1;min-width:0;font-size:14px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ad-chip{flex:none;font-size:11px;font-weight:800;letter-spacing:.04em;
+  padding:4px 10px;border-radius:99px;text-transform:uppercase}
+ .ad-chip.ok{background:rgba(129,201,149,.16);color:#81c995}
+ .ad-chip.armed{background:rgba(242,139,130,.16);color:#f28b82}
+ .ad-chip.warn{background:rgba(255,179,64,.16);color:#ffb340}
+ .ad-chip.alarm{background:rgba(239,83,80,.20);color:#ff8a80}
+ .ad-chip.muted{background:rgba(158,158,158,.16);color:#bdbdbd}
+ .ad-note{font-size:13px;color:var(--secondary-text-color,#9aa3b2);line-height:1.45}
+ .ad-ev{display:flex;gap:10px;font-size:13px;line-height:1.4;padding:7px 2px;
+  border-bottom:1px solid var(--divider-color,rgba(255,255,255,.08))}
+ .ad-ev:last-child{border-bottom:0}
+ .ad-ev time{flex:none;color:var(--secondary-text-color,#9aa3b2);font-variant-numeric:tabular-nums}
+ .ad-ev span{min-width:0;overflow-wrap:anywhere}
+ .ad-ev .ad-ev-ico{flex:none}
+ .ad-action{width:100%;margin-top:16px;border:0;border-radius:999px;padding:13px;
+  font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+ .ad-action.arm{background:rgba(242,139,130,.18);color:#f28b82}
+ .ad-action.disarm{background:rgba(239,83,80,.18);color:#ff8a80}
+ .ad-foot-note{color:var(--secondary-text-color,#9aa3b2);font-size:12.5px;
+  text-align:center;margin-top:11px;line-height:1.45}`;
+function jgAlarmDetailHtml(data){
+ const chip=(cls,text)=>`<span class="ad-chip ${cls}">${jgEsc(text)}</span>`;
+ let html="";
+ if(data.partitions.length){
+  html+=`<section class="ad-sec"><h3>Partizioni</h3><div class="ad-parts">${
+   data.partitions.map(part=>{
+    const base=part.name||"";
+    const name=base?`Partizione ${part.number??""} · ${base}`.trim()
+     :`Partizione ${part.number??""}`.trim();
+    const state=part.alarm?chip("alarm","🚨 In allarme")
+     :part.armed?chip("armed","🔒 Attiva"):chip("ok","🔓 Libera");
+    return`<div class="ad-part"><span class="ad-name">${jgEsc(name)}</span>${state}</div>`;
+   }).join("")}</div></section>`;
+ }
+ if(data.lines.length){
+  const open=data.lines.filter(l=>l.state==="open"||l.state==="alarm").length;
+  const excluded=data.lines.filter(l=>l.state==="excluded"||l.state==="bypassed").length;
+  const cls={alarm:"alarm",open:"warn",excluded:"muted",bypassed:"muted",closed:"ok"};
+  const dot={alarm:"alarm",open:"warn",excluded:"muted",bypassed:"muted",closed:""};
+  html+=`<section class="ad-sec"><h3>Linee · ${open} aperte · ${excluded} escluse · ${data.lines.length} totali</h3>
+   <div class="ad-rows">${data.lines.map(line=>
+    `<div class="ad-row"><span class="ad-dot ${dot[line.state]}"></span><span class="ad-name">${jgEsc(line.name)}</span>${chip(cls[line.state],line.label)}</div>`
+   ).join("")}</div></section>`;
+ }else if(data.linesTotal!=null){
+  html+=`<section class="ad-sec"><h3>Linee</h3><p class="ad-note">${jgEsc(data.linesOpen??0)} aperte su ${jgEsc(data.linesTotal)} totali. Il dettaglio per linea non è esposto da questa entità.</p></section>`;
+ }
+ if(data.faults.length){
+  html+=`<section class="ad-sec"><h3>Guasti</h3><div class="ad-faults">${
+   data.faults.map(f=>chip(f.active?"alarm":"ok",
+    `${f.active?"⚠️":"✓"} ${f.name}`)).join("")}</div></section>`;
+ }
+ if(data.outputs?.length){
+  html+=`<section class="ad-sec"><h3>Uscite (sola lettura)</h3><div class="ad-rows">${
+   data.outputs.map(out=>{
+    const state=out.active===true?chip("warn","Attiva")
+     :out.active===false?chip("muted","Spenta"):chip("muted","Ignota");
+    const meta=[out.manual===true?"manuale":out.manual===false?"automatica":null,
+     out.type].filter(Boolean).join(" · ");
+    return`<div class="ad-row"><span class="ad-name">${jgEsc(out.name)}${
+     meta?` <span class="ad-out-meta">(${jgEsc(meta)})</span>`:""}</span>${state}</div>`;
+   }).join("")}</div></section>`;
+ }
+ if(data.events){
+  html+=`<section class="ad-sec"><h3>Eventi recenti</h3>${data.events.length
+   ?data.events.map(ev=>`<div class="ad-ev"><time>${jgEsc(ev.time)}</time><span class="ad-ev-ico">${jgEsc(ev.icon||"•")}</span><span>${jgEsc(ev.text)}</span></div>`).join("")
+   :`<p class="ad-note">Nessun evento recente.</p>`}</section>`;
+ }
+ return html||`<p class="ad-note">Nessun dettaglio esposto da questa entità.</p>`;
+}
+
 // ------------------------------------------------------------------ alarm
 // Card allarme compatta: una riga, unico pulsante Arma/Disarma che apre la
 // modale codice. Visibilita dai permessi esposti dall'entita (attributi
@@ -941,8 +1131,10 @@ class JarvisLightCard extends HTMLElement{
 // modale dell'azione disponibile e rimuove il parametro, cosi chiudendola o
 // ricaricando la pagina non si riapre.
 class JarvisAlarmCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-alarm-card-editor");}
+ static getStubConfig(hass){return{entity:jgStubEntity(hass,["alarm_control_panel"],"alarm_control_panel.esempio")};}
  constructor(){
-  super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._busy=false;this._err="";
+  super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._detailOpen=false;this._busy=false;this._err="";
   this._urlHandler=()=>this._maybeOpenFromUrl();
  }
  connectedCallback(){
@@ -953,6 +1145,7 @@ class JarvisAlarmCard extends HTMLElement{
  disconnectedCallback(){
   window.removeEventListener("location-changed",this._urlHandler);
   window.removeEventListener("popstate",this._urlHandler);
+  if(this._esc)document.removeEventListener("keydown",this._esc);
  }
  setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();this._maybeOpenFromUrl();}
  set hass(hass){this._hass=hass;this._render();this._maybeOpenFromUrl();}
@@ -973,25 +1166,14 @@ class JarvisAlarmCard extends HTMLElement{
  }
  getCardSize(){return this._allowed().any?1:0;}
  _state(){return this._hass?.states[this._config?.entity];}
- _allowed(){
-  const a=this._state()?.attributes||{},u=this._hass?.user||{};
-  const inList=l=>Array.isArray(l)&&u.id&&l.includes(u.id);
-  const def=!!a.default_admins&&!!u.is_admin;
-  const arm=def||inList(a.arm_users),disarm=def||inList(a.disarm_users);
-  return{arm,disarm,any:arm||disarm};
- }
+ _allowed(){return jgAlarmAllowed(this._hass,this._config?.entity);}
  _armed(){const s=this._state()?.state;return s&&s.startsWith("armed");}
  _action(){ // azione proponibile ora, se permessa
   const al=this._allowed();
   if(this._armed()||this._state()?.state==="triggered")return al.disarm?"disarm":null;
   return al.arm?"arm":null;
  }
- _label(){
-  const s=this._state()?.state;
-  return{disarmed:"Disarmato",armed_away:"Armato",armed_home:"Armato parziale",
-   armed_night:"Armato notte",armed_vacation:"Armato vacanza",arming:"Inserimento…",
-   disarming:"Disinserimento…",pending:"In attesa…",triggered:"ALLARME"}[s]||s||"—";
- }
+ _label(){return jgAlarmLabel(this._state()?.state);}
  _detail(){
   const a=this._state()?.attributes||{},parts=[];
   if(Array.isArray(a.partitions)&&a.partitions.length){
@@ -1004,7 +1186,10 @@ class JarvisAlarmCard extends HTMLElement{
  _render(){
   if(!this._config)return;
   if(this._open){this._syncModal();return;}
+  if(this._detailOpen){this._syncDetail();return;}
+  const detail=this._config.show_detail===false?null:jgAlarmDetailData(this._hass,this._config);
   const sig=jgSig([this._config,jgEntitySig(this._hass,this._config.entity),
+   detail?jgEntitiesSig(this._hass,[...detail.lineIds,...detail.faultIds,detail.eventsId]):null,
    this._hass?.user?.id||null,!!this._hass?.user?.is_admin]);
   if(sig===this._sig)return;this._sig=sig;
   const al=this._allowed();
@@ -1014,8 +1199,16 @@ class JarvisAlarmCard extends HTMLElement{
   const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
   const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
   const btn=act?`<button class="toggle ${act}" id="toggle">${act==="arm"?"Arma":"Disarma"}</button>`:"";
+  const showDetail=this._config.show_detail!==false;
+  const hint=showDetail
+   ?`<div class="hint">${act?"<b>Tocca: codice</b> · ":""}<b>Tieni premuto: dettaglio</b></div>`:"";
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
-   ha-card{display:flex;align-items:center;gap:14px;padding:12px 16px}
+   ha-card{padding:12px 16px;cursor:pointer;user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none;touch-action:manipulation}
+   .alarmRow{display:flex;align-items:center;gap:14px}
+   .hint{color:var(--secondary-text-color,#9aa3b2);font-size:12.5px;margin-top:11px;
+    padding-top:10px;border-top:1px solid var(--divider-color,#2c2c2e);text-align:center}
+   .hint b{color:var(--primary-text-color,#e8eaf0)}
    .shield{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"width:48px;height:48px;background:#ef5350;color:#fff;border-radius:50%":""}}
    .shield ha-icon{--mdc-icon-size:${s?.state==="triggered"?"30px":"40px"}}
    .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1025,6 +1218,7 @@ class JarvisAlarmCard extends HTMLElement{
    .toggle.arm{border:1px solid rgba(242,139,130,.55);color:#f28b82}
    .toggle.disarm{border:1px solid rgba(129,201,149,.55);color:#81c995}
    .toggle:active{background:rgba(127,140,160,.18)}
+   ${JG_ALARM_DETAIL_CSS}
    .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;z-index:9998;padding:0}
    .sheet{background:var(--ha-card-background,var(--card-background-color,#1c1c1e));color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,#333);border-radius:28px 28px 0 0;width:min(420px,100%);max-height:92vh;overflow:auto;padding:18px 18px 24px;animation:jaup .25s ease;box-sizing:border-box}
    @media(min-width:640px){.backdrop{align-items:center;padding:20px}.sheet{border-radius:28px}}
@@ -1048,13 +1242,90 @@ class JarvisAlarmCard extends HTMLElement{
    .confirm:disabled{opacity:.45}
    .msg{min-height:18px;font-size:12px;color:#fdd663;margin-top:10px;text-align:center}
   </style>
-  <ha-card>
+  <ha-card id="alarmCard">
+   <div class="alarmRow">
    <div class="shield"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
    <div class="info"><div class="name">${jgEsc(name)}</div>
     <div class="detail"><span class="st">${jgEsc(this._label())}</span>${this._detail()?` · ${jgEsc(this._detail())}`:""}</div></div>
    ${btn}
+   </div>${hint}
   </ha-card><div id="modal"></div>`;
   this.shadowRoot.querySelector("#toggle")?.addEventListener("click",()=>this._openModal());
+  this._bindPress(this.shadowRoot.querySelector("#alarmCard"));
+ }
+ _bindPress(card){
+  // Tocco corto = tastierino codice, tocco lungo (500 ms) = dettaglio.
+  // Il pulsante Arma/Disarma resta un tocco corto diretto.
+  if(!card)return;
+  let timer=null,long=false,sx=0,sy=0;
+  const cancel=()=>{if(timer){clearTimeout(timer);timer=null;}};
+  card.addEventListener("pointerdown",e=>{
+   if(e.target.closest("button"))return;
+   long=false;sx=e.clientX;sy=e.clientY;
+   if(this._config.show_detail===false)return;
+   timer=setTimeout(()=>{long=true;this._openDetail();},500);
+  });
+  card.addEventListener("pointermove",e=>{
+   if(timer&&Math.hypot(e.clientX-sx,e.clientY-sy)>12)cancel();
+  });
+  card.addEventListener("pointerup",e=>{
+   cancel();
+   if(long){long=false;return;}
+   if(e.target.closest("button"))return;
+   this._openModal();
+  });
+  ["pointercancel","pointerleave"].forEach(ev=>card.addEventListener(ev,cancel));
+  card.addEventListener("contextmenu",e=>e.preventDefault());
+ }
+ _openDetail(){
+  if(!this._allowed().any)return;
+  this._detailOpen=true;this._detailSig=null;
+  this._esc=e=>{if(e.key==="Escape")this._closeDetail();};
+  document.addEventListener("keydown",this._esc);
+  this._renderDetail();
+ }
+ _closeDetail(){
+  this._detailOpen=false;
+  document.removeEventListener("keydown",this._esc);
+  this._sig=null;this._render();
+ }
+ _renderDetail(){
+  const modal=this.shadowRoot.querySelector("#modal");if(!modal)return;
+  const s=this._state(),armed=this._armed();
+  const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
+  modal.innerHTML=`<div class="backdrop" id="backdrop">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Dettaglio allarme">
+   <div class="grab"></div>
+   <div class="head"><div class="badge"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
+   <div style="min-width:0"><div class="name">${jgEsc(name)}</div><div class="state" id="detailState"></div></div>
+   <button class="close" id="close" aria-label="Chiudi">✕</button></div>
+   <div id="detailBody"></div>
+   <div id="detailFooter"></div>
+  </div></div>`;
+  modal.querySelector("#backdrop").addEventListener("click",e=>{if(e.target.id==="backdrop")this._closeDetail();});
+  modal.querySelector("#close").addEventListener("click",()=>this._closeDetail());
+  this._syncDetail(true);
+ }
+ _syncDetail(force){
+  // Aggiorna solo il corpo: backdrop e scroll della sheet restano fermi.
+  if(!this._allowed().any){this._closeDetail();return;}
+  const body=this.shadowRoot.querySelector("#detailBody");if(!body)return;
+  const data=jgAlarmDetailData(this._hass,this._config);
+  const sig=jgSig([this._state()?.state,data]);
+  if(!force&&sig===this._detailSig)return;
+  this._detailSig=sig;
+  const stateEl=this.shadowRoot.querySelector("#detailState");
+  if(stateEl)stateEl.textContent=this._label()+(this._detail()?` · ${this._detail()}`:"");
+  body.innerHTML=jgAlarmDetailHtml(data);
+  const footer=this.shadowRoot.querySelector("#detailFooter");
+  if(footer){
+   const act=this._action();
+   footer.innerHTML=(act
+    ?`<button class="ad-action ${act}" id="detailAction">${act==="arm"?"Arma con codice":"Disarma con codice"}</button>`:"")
+    +`<div class="ad-foot-note">Card e dettaglio completamente invisibili agli utenti non autorizzati.<br>Arma/Disarma chiede sempre il codice, verificato lato Home Assistant.</div>`;
+   footer.querySelector("#detailAction")?.addEventListener("click",()=>{
+    this._closeDetail();this._openModal();});
+  }
  }
  _openModal(){
   this._act=this._action();if(!this._act)return;
@@ -1123,6 +1394,49 @@ class JarvisAlarmCard extends HTMLElement{
  }
 }
 
+// Card dettaglio allarme autonoma (sola lettura): stessa visibilità e stessi
+// dati della modale dettaglio della card allarme. Arma/Disarma restano sulla
+// jarvis-alarm-card con modale codice.
+class JarvisAlarmDetailCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("jarvis-alarm-detail-card-editor");}
+ static getStubConfig(hass){return{entity:jgStubEntity(hass,["alarm_control_panel"],"alarm_control_panel.esempio")};}
+ constructor(){super();this.attachShadow({mode:"open"});}
+ setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
+ set hass(hass){this._hass=hass;this._render();}
+ getCardSize(){return jgAlarmAllowed(this._hass,this._config?.entity).any?6:0;}
+ getGridOptions(){return{columns:12,min_columns:6,rows:"auto"};}
+ _render(){
+  if(!this._config)return;
+  const allowed=jgAlarmAllowed(this._hass,this._config.entity);
+  const data=allowed.any?jgAlarmDetailData(this._hass,this._config):null;
+  const sig=jgSig([this._config,jgEntitySig(this._hass,this._config.entity),
+   data?jgEntitiesSig(this._hass,[...data.lineIds,...data.faultIds,data.eventsId]):null,
+   this._hass?.user?.id||null,!!this._hass?.user?.is_admin]);
+  if(sig===this._sig)return;this._sig=sig;
+  this.style.display=allowed.any?"":"none";
+  if(!allowed.any){this.shadowRoot.innerHTML="";return;}
+  const s=this._hass?.states[this._config.entity];
+  const armed=s?.state?.startsWith("armed");
+  const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
+  const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
+  this.shadowRoot.innerHTML=`<style>${JG_BASE}
+   ha-card{padding:16px}
+   .head{display:flex;align-items:center;gap:12px}
+   .badge{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;
+    background:var(--secondary-background-color,#2a2a2c);color:${color}}
+   .badge ha-icon{--mdc-icon-size:28px}
+   .name{font-size:17px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+   .state{font-size:13px;color:${color};font-weight:700;margin-top:2px}
+   ${JG_ALARM_DETAIL_CSS}
+  </style><ha-card>
+   <div class="head"><div class="badge"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
+   <div style="min-width:0"><div class="name">${jgEsc(name)}</div>
+   <div class="state">${jgEsc(jgAlarmLabel(s?.state))}</div></div></div>
+   ${jgAlarmDetailHtml(data)}
+  </ha-card>`;
+ }
+}
+
 try{ if(!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card",JarvisCameraCard); }catch(e){}
 try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips",JarvisPresetChips); }catch(e){}
 try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
@@ -1131,14 +1445,16 @@ try{ if(!customElements.get("jarvis-tabs-card")) customElements.define("jarvis-t
 try{ if(!customElements.get("jarvis-grid-card")) customElements.define("jarvis-grid-card",JarvisGridCard); }catch(e){}
 try{ if(!customElements.get("jarvis-light-card")) customElements.define("jarvis-light-card",JarvisLightCard); }catch(e){}
 try{ if(!customElements.get("jarvis-alarm-card")) customElements.define("jarvis-alarm-card",JarvisAlarmCard); }catch(e){}
+try{ if(!customElements.get("jarvis-alarm-detail-card")) customElements.define("jarvis-alarm-detail-card",JarvisAlarmDetailCard); }catch(e){}
 window.customCards=window.customCards||[];
 window.customCards.push(
  {type:"jarvis-camera-card",name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
  {type:"jarvis-preset-chips",name:"Jarvis Preset Chips",description:"Preset a icona per select e climate"},
- {type:"jarvis-status-card",name:"Jarvis Status",description:"Stato parlante, valore grande, aggregato o azione verticale"},
+ {type:"jarvis-status-card",preview:true,name:"Jarvis Status",description:"Stato parlante, valore grande, aggregato o azione verticale"},
  {type:"jarvis-chips-card",name:"Jarvis Chips",description:"Chip parlanti con stato e valore"},
  {type:"jarvis-tabs-card",name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
- {type:"jarvis-grid-card",name:"Jarvis Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
- {type:"jarvis-light-card",name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
- {type:"jarvis-alarm-card",name:"Jarvis Alarm",description:"Allarme compatto, modale codice, nascosta ai non autorizzati"},
+ {type:"jarvis-grid-card",preview:true,name:"Jarvis Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
+ {type:"jarvis-light-card",preview:true,name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
+ {type:"jarvis-alarm-card",preview:true,name:"Jarvis Alarm",description:"Allarme compatto: tocco codice, pressione lunga dettaglio, nascosta ai non autorizzati"},
+ {type:"jarvis-alarm-detail-card",preview:true,name:"Jarvis Alarm Detail",description:"Dettaglio allarme: partizioni, linee, guasti, eventi, nascosta ai non autorizzati"},
 );
