@@ -491,12 +491,27 @@ class JarvisShoppingCard extends HTMLElement{
     this.shadowRoot.querySelectorAll(".tile").forEach(el=>{
       const item=(this._items||[]).find(i=>(i.uid||i.summary)===el.dataset.uid);
       if(!item)return;
-      let timer=null,long=false;
-      el.addEventListener("pointerdown",()=>{long=false;
-        timer=setTimeout(()=>{long=true;this._options(item);},550);});
-      ["pointerup","pointerleave","pointercancel"].forEach(ev=>
-        el.addEventListener(ev,()=>clearTimeout(timer)));
-      el.addEventListener("click",()=>{if(!long)this._toggle(item);});
+      let timer=null,long=false,sx=0,sy=0;
+      const cancel=()=>{if(timer){clearTimeout(timer);timer=null;}
+        el.classList.remove("pressing");};
+      const open=()=>{if(long)return;long=true;cancel();this._options(item);};
+      el.addEventListener("pointerdown",e=>{
+        if(e.button!==undefined&&e.button!==0)return;
+        long=false;sx=e.clientX;sy=e.clientY;
+        // Senza capture, lo scale di :active (e il dito vicino al bordo)
+        // fa scattare pointerleave e cancella la pressione lunga.
+        try{el.setPointerCapture(e.pointerId);}catch(_){}
+        el.classList.add("pressing");
+        timer=setTimeout(open,500);});
+      el.addEventListener("pointermove",e=>{
+        if(timer&&Math.hypot(e.clientX-sx,e.clientY-sy)>12)cancel();});
+      ["pointerup","pointercancel"].forEach(ev=>
+        el.addEventListener(ev,cancel));
+      // Android/WebView puo' trasformare la pressione lunga in
+      // contextmenu + pointercancel prima del timer: apri da li'.
+      el.addEventListener("contextmenu",e=>{e.preventDefault();open();});
+      el.addEventListener("click",()=>{if(long){long=false;return;}
+        this._toggle(item);});
     });
   }
   // Modale opzioni articolo (pressione lunga): quantità/nota, icona e
@@ -773,8 +788,11 @@ class JarvisShoppingCard extends HTMLElement{
     @media(max-width:380px){.grid{grid-template-columns:repeat(3,1fr)}}
     .tile{border:0;cursor:pointer;text-align:center;border-radius:18px;padding:14px 4px 11px;
       min-height:96px;color:#fff;display:flex;flex-direction:column;align-items:center;
-      transition:transform .12s ease,filter .15s ease;-webkit-tap-highlight-color:transparent}
-    .tile:active{transform:scale(.93);filter:brightness(1.15)}
+      transition:transform .12s ease,filter .15s ease;-webkit-tap-highlight-color:transparent;
+      user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+      touch-action:manipulation}
+    .tile>*{pointer-events:none}
+    .tile:active,.tile.pressing{transform:scale(.93);filter:brightness(1.15)}
     .tile .ico,.catTile .ico,.sugIco{position:relative;display:inline-grid;place-items:center;line-height:1.15}
     .tile .ico{font-size:34px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
     .icoBadge{position:absolute;right:-.42em;bottom:-.18em;font-size:.42em;line-height:1;
