@@ -1,0 +1,7 @@
+# Jarvis Cards 0.3.36
+
+- Lista spesa: **carte fedeltà in sezione dedicata** come da render v2 approvato. Nella lista resta solo il pulsante **💳 Carte fedeltà** con conteggio; griglia, aggiunta e modifica vivono nella vista separata, nessuna sezione inline.
+- Form carta: **icone preselezionabili** (18 icone) più emoji personalizzata, colori, visibilità famiglia/personale e **anteprima immediata** della carta. Pulsante esplicito per inserimento manuale accanto a scansione camera e import foto/screenshot.
+- **Parità completa con v0.3.35**: griglia colore/icona/ultime cifre/formato/chip Famiglia-Personale, aggiungi/modifica/elimina con conferma in due tocchi, scansione camera, import immagine con anteprima e scelta tra più codici, codice manuale, formato barcode/QR, vista cassa con barcode + QR locali, codice scritto, contrasto massimo e Wake Lock. Storage e permessi lato server invariati.
+- **Fix salvataggio carta**: l'id carta viaggia come `card_id` nei comandi websocket `jarvis_cards/loyalty_cards/set|delete`; in Home Assistant `id` è riservato all'identificativo numerico della richiesta e causava l'errore di validazione al salvataggio. Difesa lato logica: un `id` numerico viene ignorato e trattato come nuova carta.
+- Test anti-regressione dedicati: sezione separata senza inline, checklist funzioni v0.3.35, griglia icone, anteprima e protocollo `card_id`, oltre alle suite Python/JS esistenti. Codici solo fittizi nei test. Installazione e conferma visiva sul telefono da approvare.

@@ -231,17 +231,31 @@ class JarvisShoppingCard extends HTMLElement{
     this._sig=null;this._render();
   }
   _loyaltyCodes(){return globalThis.JarvisLoyaltyCodes||null;}
+  _loyaltyFormatLabel(format){
+    return {auto:"Barcode + QR",qr_code:"QR",code_128:"Barcode",
+      ean_13:"EAN-13",ean_8:"EAN-8",upc_a:"UPC-A",upc_e:"UPC-E",
+      code_39:"Code 39"}[format]||"Barcode + QR";
+  }
+  _openLoyaltySection(){
+    if(this._config.show_loyalty===false)return;
+    this._renderLoyalty();
+    this.shadowRoot.querySelector("#loyaltySheet")?.classList.add("open");
+  }
+  _closeLoyaltySection(){
+    this.shadowRoot.querySelector("#loyaltySheet")?.classList.remove("open");
+  }
   _renderLoyalty(){
-    const section=this.shadowRoot.querySelector("#loyaltySection");
-    if(!section)return;
+    const sheet=this.shadowRoot.querySelector("#loyaltySheet");
+    if(!sheet)return;
     const show=this._config.show_loyalty!==false;
-    section.style.display=show?"":"none";
     const btn=this.shadowRoot.querySelector("#openLoyalty");
     if(btn)btn.style.display=show?"":"none";
-    if(!show)return;
+    if(!show){sheet.classList.remove("open");return;}
     const cards=this._loyalty||[];
-    this.shadowRoot.querySelector("#loyaltyCount").textContent=
-      this._loyalty===null?"":`${cards.length} cart${cards.length===1?"a":"e"}`;
+    const count=this._loyalty===null?"":`${cards.length} cart${cards.length===1?"a":"e"}`;
+    this.shadowRoot.querySelector("#loyaltyCount").textContent=count;
+    const btnCount=this.shadowRoot.querySelector("#loyaltyBtnCount");
+    if(btnCount)btnCount.textContent=this._loyalty===null?"":` · ${cards.length}`;
     const grid=this.shadowRoot.querySelector("#loyaltyGrid");
     if(this._loyaltyError){
       grid.innerHTML=`<div class="empty">⚠️ ${jsEsc(this._loyaltyError)}</div>`;
@@ -258,10 +272,10 @@ class JarvisShoppingCard extends HTMLElement{
         title="Tocca per mostrare in cassa">
         <span class="loyalIco">${jsEsc(card.icon||"💳")}</span>
         <span class="loyalStore">${jsEsc(card.store)}</span>
-        <span class="loyalMeta">••• ${jsEsc(last)}</span>
+        <span class="loyalMeta">•••• ${jsEsc(last)} · ${jsEsc(this._loyaltyFormatLabel(card.format))}</span>
         <span class="loyalChip">${personal?"🔒 Personale":"👨‍👩‍👧 Famiglia"}</span>
         <button class="loyalEdit" data-edit="${jsEsc(card.id)}"
-          title="Modifica carta" aria-label="Modifica ${jsEsc(card.store)}">✎</button>
+          title="Modifica carta" aria-label="Modifica ${jsEsc(card.store)}">✎ Modifica</button>
       </div>`;}).join("");
     grid.querySelectorAll(".loyalCard").forEach(el=>{
       const card=cards.find(c=>c.id===el.dataset.id);
@@ -316,12 +330,25 @@ class JarvisShoppingCard extends HTMLElement{
   }
   _syncLoyaltyForm(){
     const q=s=>this.shadowRoot.querySelector(s);
+    if(!q("#loyColor"))return;
     const color=q("#loyColor").value;
     q("#loyColorGrid").querySelectorAll("button").forEach(b=>
       b.classList.toggle("sel",b.dataset.color===color));
+    const icon=q("#loyIcon").value.trim()||"💳";
+    q("#loyIconGrid").querySelectorAll("button").forEach(b=>
+      b.classList.toggle("sel",b.dataset.icon===icon));
     const vis=q("#loyVisibility").value;
     q("#loyVisRow").querySelectorAll("button").forEach(b=>
       b.classList.toggle("sel",b.dataset.vis===vis));
+    const store=q("#loyStore").value.trim()||"Nuovo negozio";
+    const code=q("#loyCode").value.trim();
+    const last=code.replace(/\s+/g,"").slice(-4)||"••••";
+    q("#loyLivePreview").style.background=color;
+    q("#loyPreviewIco").textContent=icon;
+    q("#loyPreviewStore").textContent=store;
+    q("#loyPreviewMeta").textContent=
+      `•••• ${last} · ${vis==="personal"?"Personale":"Famiglia"} · `+
+      this._loyaltyFormatLabel(q("#loyFormatSel").value);
     const del=q("#loyDelete");
     del.style.display=this._loyaltyEdit?"":"none";
     del.textContent=this._loyaltyDeleteArm?"Confermi? Elimina":"Elimina";
@@ -414,6 +441,7 @@ class JarvisShoppingCard extends HTMLElement{
     q("#loyCode").value=String(raw||"").trim();
     const known=["code_128","ean_13","ean_8","upc_a","upc_e","code_39","qr_code"];
     q("#loyFormatSel").value=known.includes(format)?format:"auto";
+    this._syncLoyaltyForm();
     this._loyaltyStatus("Codice letto"+(format?" ("+format+")":"")+
       ": controlla negozio e visibilità, poi salva.");
     setTimeout(()=>q("#loyStore").focus(),60);
@@ -462,7 +490,7 @@ class JarvisShoppingCard extends HTMLElement{
       color:q("#loyColor").value,
       visibility:q("#loyVisibility").value,
     };
-    if(this._loyaltyEdit)payload.id=this._loyaltyEdit.id;
+    if(this._loyaltyEdit)payload.card_id=this._loyaltyEdit.id;
     if(!payload.store||!payload.code){
       this._loyaltyStatus("Servono nome negozio e codice carta.");return;}
     try{
@@ -481,7 +509,7 @@ class JarvisShoppingCard extends HTMLElement{
       this._loyaltyDeleteArm=true;this._syncLoyaltyForm();return;}
     try{
       await this._hass.callWS(
-        {type:"jarvis_cards/loyalty_cards/delete",id:card.id});
+        {type:"jarvis_cards/loyalty_cards/delete",card_id:card.id});
       this._closeLoyaltyForm();this._closeLoyaltyCheckout();
       this._loyaltyLoaded=false;await this._loadLoyalty();
       this._toast(`🗑️ Carta ${card.store} eliminata`);
@@ -492,8 +520,8 @@ class JarvisShoppingCard extends HTMLElement{
   }
   _bindLoyalty(){
     const q=s=>this.shadowRoot.querySelector(s);
-    q("#openLoyalty")?.addEventListener("click",()=>{
-      q("#loyaltySection")?.scrollIntoView({behavior:"smooth",block:"start"});});
+    q("#openLoyalty")?.addEventListener("click",()=>this._openLoyaltySection());
+    q("#closeLoyalty")?.addEventListener("click",()=>this._closeLoyaltySection());
     q("#loyAdd")?.addEventListener("click",()=>this._openLoyaltyForm(null));
     q("#loyClose")?.addEventListener("click",()=>this._closeLoyaltyCheckout());
     q("#loyBackdrop")?.addEventListener("click",e=>{
@@ -511,8 +539,22 @@ class JarvisShoppingCard extends HTMLElement{
     q("#loyImageBtn")?.addEventListener("click",()=>q("#loyImageFile").click());
     q("#loyImageFile")?.addEventListener("change",e=>{
       this._importLoyaltyImage(e.target.files?.[0]);e.target.value="";});
+    q("#loyManualBtn")?.addEventListener("click",()=>{
+      this._loyaltyStatus("Inserisci il codice manualmente, poi controlla negozio e visibilità.");
+      q("#loyCode").focus();});
+    q("#loyIconGrid").innerHTML=
+      ["💳","🛒","🧺","💊","⛽","🐾","👕","👟","🔧","🌱","📚","🍕",
+       "☕","💄","🧸","🏠","🚗","✈️"]
+      .map(icon=>`<button type="button" data-icon="${icon}"
+        aria-label="Icona ${icon}" title="Icona ${icon}">${icon}</button>`).join("");
+    q("#loyIconGrid").querySelectorAll("button").forEach(b=>
+      b.addEventListener("click",()=>{
+        q("#loyIcon").value=b.dataset.icon;this._syncLoyaltyForm();}));
+    ["#loyStore","#loyCode","#loyFormatSel","#loyIcon"].forEach(sel=>
+      q(sel)?.addEventListener("input",()=>this._syncLoyaltyForm()));
     q("#loyColorGrid").innerHTML=
-      ["#7c5cff","#1f9d66","#e07a2f","#2f7fe0","#d94f70","#8a6d3b"]
+      ["#7c5cff","#1f9d66","#e07a2f","#2f7fe0","#d94f70","#8a6d3b",
+       "#0f766e","#b45309"]
       .map(c=>`<button type="button" data-color="${c}" style="background:${c}"
         aria-label="Colore ${c}"></button>`).join("");
     q("#loyColorGrid").querySelectorAll("button").forEach(b=>
@@ -985,6 +1027,8 @@ class JarvisShoppingCard extends HTMLElement{
           this._closeLoyaltyCheckout();
         else if(this.shadowRoot.querySelector("#bcBackdrop")?.classList.contains("open"))
           this._closeBarcode();
+        else if(this.shadowRoot.querySelector("#loyaltySheet")?.classList.contains("open"))
+          this._closeLoyaltySection();
         else if(this._modalItem)this._closeOptions();
         else this.shadowRoot.querySelector("#sheet")?.classList.remove("open");};
       document.addEventListener("keydown",this._optEsc);
@@ -1274,6 +1318,8 @@ class JarvisShoppingCard extends HTMLElement{
     @media(max-width:430px){.actionRow{flex-wrap:wrap}
       .actionRow .catalogBtn{flex:1 1 42%}.actionRow .barcodeBtn{flex:1 1 42%}
       .actionRow .loyaltyBtn{flex:1 1 100%}}
+    .loyaltySheet{z-index:1000}
+    .loyaltyBody{flex:1;overflow-y:auto;padding:4px 16px 30px;min-height:0}
     .loyalGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     @media(max-width:360px){.loyalGrid{grid-template-columns:1fr}}
     .loyalCard{border:0;border-radius:20px;min-height:112px;padding:14px;
@@ -1288,12 +1334,26 @@ class JarvisShoppingCard extends HTMLElement{
     .loyalMeta{font-size:12px;opacity:.9;margin-top:2px}
     .loyalChip{display:inline-block;margin-top:9px;padding:3px 8px;
       border-radius:999px;background:rgba(0,0,0,.24);font-size:11px;font-weight:800}
-    .loyalEdit{position:absolute;top:9px;right:9px;z-index:1;width:32px;height:32px;
-      border:0;border-radius:50%;background:rgba(0,0,0,.24);color:#fff;
-      font-size:15px;cursor:pointer}
+    .loyalEdit{position:absolute;top:9px;right:9px;z-index:1;
+      border:0;border-radius:999px;background:rgba(0,0,0,.24);color:#fff;
+      font:800 11px inherit;padding:5px 8px;cursor:pointer}
     .loyalAdd{width:100%;margin-top:10px;border:1.5px dashed var(--divider-color,#48484e);
       border-radius:20px;padding:15px;background:transparent;color:#ffc107;
       font:800 14px inherit;cursor:pointer}
+    .loyIconGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;
+      margin-bottom:9px}
+    .loyIconGrid button{border:2px solid transparent;border-radius:15px;
+      background:var(--secondary-background-color,#2c2c2e);color:inherit;
+      font-size:25px;padding:9px 0;cursor:pointer;line-height:1.15}
+    .loyIconGrid button.sel{border-color:#ffc107;background:rgba(255,193,7,.14)}
+    .loyLivePreview{margin-top:17px;border-radius:22px;padding:16px;
+      display:flex;gap:13px;align-items:center;color:#fff;position:relative;
+      overflow:hidden}
+    .loyLivePreview:after{content:"";position:absolute;right:-28px;bottom:-44px;
+      width:104px;height:104px;border-radius:50%;background:rgba(255,255,255,.16)}
+    .loyLivePreview .ico{font-size:39px;line-height:1.1}
+    .loyLivePreview h4{margin:0;font-size:18px;line-height:1.2}
+    .loyLivePreview p{margin:3px 0 0;opacity:.9;font-size:13px}
     .loyBackdrop{position:fixed;inset:0;background:#000;display:none;
       align-items:center;justify-content:center;z-index:1002;padding:14px;
       box-sizing:border-box}
@@ -1351,12 +1411,7 @@ class JarvisShoppingCard extends HTMLElement{
     <div class="actionRow">
       <button class="catalogBtn" id="openCatalog">📚 Catalogo</button>
       <button class="barcodeBtn" id="openBarcode" title="Aggiungi da codice a barre">📷 Codice a barre</button>
-      <button class="loyaltyBtn" id="openLoyalty" title="Carte fedeltà">💳 Carte fedeltà</button>
-    </div>
-    <div id="loyaltySection">
-      <div class="section">💳 Carte fedeltà <span class="n" id="loyaltyCount"></span></div>
-      <div class="loyalGrid" id="loyaltyGrid"></div>
-      <button class="loyalAdd" id="loyAdd">＋ Aggiungi carta</button>
+      <button class="loyaltyBtn" id="openLoyalty" title="Carte fedeltà">💳 Carte fedeltà<span id="loyaltyBtnCount"></span></button>
     </div>
     <div class="section">Da comprare <span class="n" id="activeCount"></span></div>
     <div class="grid" id="activeGrid"></div>
@@ -1377,6 +1432,16 @@ class JarvisShoppingCard extends HTMLElement{
         <input id="catSearch" type="search" placeholder="Cerca articolo…" autocomplete="off"></div>
       <div class="chips" id="catChips"></div>
       <div class="catWrap"><div class="catBody" id="catBody"></div><div class="azRail" id="azRail"></div></div>
+    </div></div>
+    <div class="sheet loyaltySheet" id="loyaltySheet"><div class="sheetInner">
+      <div class="sheetHead"><button class="backBtn" id="closeLoyalty" aria-label="Chiudi carte fedeltà">‹</button>
+        <div><h2>💳 Carte fedeltà</h2>
+        <div class="sub">Tocca una carta per la cassa · ✎ per modificare</div></div>
+        <div class="count" id="loyaltyCount"></div></div>
+      <div class="loyaltyBody">
+        <div class="loyalGrid" id="loyaltyGrid"></div>
+        <button class="loyalAdd" id="loyAdd">＋ Aggiungi carta</button>
+      </div>
     </div></div>
     <div class="optBackdrop" id="optBackdrop">
       <div class="optSheet" role="dialog" aria-modal="true" aria-label="Opzioni articolo">
@@ -1484,6 +1549,10 @@ class JarvisShoppingCard extends HTMLElement{
           <button class="bcBtn ghost" id="loyImageBtn" type="button">🖼️ Importa foto</button>
           <input id="loyImageFile" type="file" accept="image/*" hidden>
         </div>
+        <div class="bcRow">
+          <button class="bcBtn ghost" id="loyManualBtn" type="button"
+            style="flex:1">⌨️ Inserisci codice manualmente</button>
+        </div>
         <div class="bcVideoWrap" id="loyScanWrap" style="display:none">
           <video id="loyVideo" playsinline muted></video>
         </div>
@@ -1509,8 +1578,11 @@ class JarvisShoppingCard extends HTMLElement{
           <option value="code_39">Code 39 (mostrato Code 128)</option>
           <option value="qr_code">QR</option>
         </select>
-        <label class="optLabel" for="loyIcon">Icona</label>
-        <input class="optInput" id="loyIcon" type="text" autocomplete="off" maxlength="16">
+        <label class="optLabel">Icona preselezionabile</label>
+        <div class="loyIconGrid" id="loyIconGrid"></div>
+        <input class="optInput" id="loyIcon" type="text" autocomplete="off"
+          maxlength="16" aria-label="Icona personalizzata"
+          title="Oppure scrivi un'emoji personalizzata">
         <label class="optLabel">Colore</label>
         <div class="loyColors" id="loyColorGrid"></div>
         <input id="loyColor" type="hidden" value="#7c5cff">
@@ -1522,6 +1594,11 @@ class JarvisShoppingCard extends HTMLElement{
         <input id="loyVisibility" type="hidden" value="family">
         <p class="optStatus">Personale = visibile solo a te, controllo lato
           server. Famiglia = visibile agli utenti autenticati di casa.</p>
+        <div class="loyLivePreview" id="loyLivePreview">
+          <span class="ico" id="loyPreviewIco">💳</span>
+          <div style="min-width:0"><h4 id="loyPreviewStore">Nuovo negozio</h4>
+          <p id="loyPreviewMeta">•••• · Famiglia · Barcode + QR</p></div>
+        </div>
         <div class="optActions">
           <button class="optDelete" id="loyDelete">Elimina</button>
           <span class="optSpacer"></span>

@@ -171,7 +171,11 @@ def upsert_card(
     if not _COLOR_RE.match(color):
         color = "#7c5cff"
 
-    card_id = str(payload.get("id") or "")
+    # "card_id" è il campo del protocollo websocket (in HA "id" è l'id
+    # numerico della richiesta); "id" stringa resta accettato per i test
+    # interni, un id numerico viene ignorato: è una nuova carta.
+    raw_id = payload.get("card_id", payload.get("id"))
+    card_id = raw_id if isinstance(raw_id, str) else ""
     existing = cards.get(card_id) if card_id else None
     if card_id and existing is None:
         raise AssociationError("carta non trovata")

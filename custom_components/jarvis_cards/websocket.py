@@ -381,7 +381,7 @@ async def _ws_loyalty_get(
         vol.Required("type"): "jarvis_cards/loyalty_cards/set",
         vol.Required("store"): str,
         vol.Required("code"): str,
-        vol.Optional("id"): vol.Any(str, None),
+        vol.Optional("card_id"): vol.Any(str, None),
         vol.Optional("visibility"): vol.In(["family", "personal"]),
         vol.Optional("format"): str,
         vol.Optional("icon"): vol.Any(str, None),
@@ -397,8 +397,12 @@ async def _ws_loyalty_set(
         return
     user = connection.user
     try:
+        # "id" è riservato da HA per l'id numerico della richiesta websocket:
+        # l'id carta viaggia come "card_id" e viene rimappato qui.
+        payload = {k: v for k, v in msg.items() if k not in ("id", "type")}
+        payload["id"] = payload.pop("card_id", None)
         record = await _get_store(hass).async_set_loyalty_card(
-            msg,
+            payload,
             user.id if user else None,
             bool(user and user.is_admin),
         )
@@ -411,7 +415,7 @@ async def _ws_loyalty_set(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "jarvis_cards/loyalty_cards/delete",
-        vol.Required("id"): str,
+        vol.Required("card_id"): str,
     }
 )
 @websocket_api.async_response
@@ -424,7 +428,7 @@ async def _ws_loyalty_delete(
     user = connection.user
     try:
         deleted = await _get_store(hass).async_delete_loyalty_card(
-            msg.get("id"),
+            msg.get("card_id"),
             user.id if user else None,
             bool(user and user.is_admin),
         )

@@ -90,6 +90,17 @@ class LoyaltyCardsTest(unittest.TestCase):
         self.assertEqual(rec["color"], "#7c5cff")
         self.assertEqual(rec["icon"], "💳")
 
+    def test_websocket_request_id_is_not_card_id(self):
+        # Regressione 0.3.35: in HA "id" è l'id numerico della richiesta
+        # websocket (es. 61); lo schema lo rifiutava come id carta.
+        cards = {}
+        rec = make(cards, id=61)
+        self.assertTrue(rec["id"])
+        self.assertNotEqual(rec["id"], "61")
+        edited = make(cards, card_id=rec["id"], store="Negozio Modificato")
+        self.assertEqual(edited["id"], rec["id"])
+        self.assertEqual(len(cards), 1)
+
     def test_clean_stored_drops_malformed(self):
         cards = {}
         good = make(cards)
