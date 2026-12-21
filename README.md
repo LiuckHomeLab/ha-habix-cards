@@ -4,7 +4,7 @@
 
 Card Lovelace generiche per Home Assistant.
 
-> Dalla 0.4.0 le card si chiamano `custom:habix-*-card` (selettore HA: **Habix …**). I vecchi tipi `custom:jarvis-*-card` restano alias funzionanti, così le plance esistenti non si rompono; il dominio tecnico dell'integrazione resta `jarvis_cards` per compatibilità (nessuna reinstallazione).
+> Dalla 0.4.1 le card si chiamano `custom:habix-*-card` (selettore HA: **Habix …**). I vecchi tipi `custom:jarvis-*-card` restano alias funzionanti, così le plance esistenti non si rompono; il dominio tecnico dell'integrazione resta `jarvis_cards` per compatibilità (nessuna reinstallazione).
 
 La lista della spesa non fa più parte di Habix Cards: è l'integrazione separata [Smart Basket](https://github.com/LiuckHomeLab/ha-smart-basket) (`custom:smart-basket-card`).
 
