@@ -70,7 +70,9 @@ class CardsStaticTest(unittest.TestCase):
         generic = files["habix-generic-cards.js"]
         editors = files["habix-editors.js"]
         self.assertIn("habix-camera-fullscreen", generic)
-        self.assertIn("requestFullscreen", generic)
+        self.assertIn("habix-camera-modal", generic)
+        self.assertIn("(hover: none) and (pointer: coarse)", generic)
+        self.assertIn("if(mobile)fs.requestFullscreen", generic)
         self.assertIn("c.fullscreen!==false", generic)
         self.assertIn('name: "fullscreen"', editors)
 

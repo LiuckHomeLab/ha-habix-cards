@@ -70,13 +70,26 @@ class HabixCameraCard extends HTMLElement{
   if(this._fsPushed&&!fromHistory)history.back();
   this._fsPushed=false;
  }
+ _isTouchMobile(){
+  // Telefono/tablet touch: puntatore primario grossolano e niente hover.
+  // PC (anche touch con mouse) -> modale ingrandita, mai fullscreen.
+  return window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches===true;
+ }
  _openFullscreen(name,pic,live){
   this._closeFullscreen(true);
-  const fs=document.createElement("div");fs.className="habix-camera-fullscreen";
+  const mobile=this._isTouchMobile();
+  const fs=document.createElement("div");
+  fs.className="habix-camera-fullscreen"+(mobile?"":" habix-camera-modal");
+  fs.dataset.mode=mobile?"fullscreen":"modal";
   const time=new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   fs.innerHTML=`<style>
    .habix-camera-fullscreen{position:fixed;inset:0;width:100dvw;height:100dvh;background:#000;z-index:9999;
     display:grid;place-items:center;overflow:hidden;color:#fff;font-family:system-ui,sans-serif}
+   .habix-camera-fullscreen .jcf-stage{position:absolute;inset:0;background:#000;overflow:hidden}
+   .habix-camera-modal{background:rgba(0,0,0,.72);padding:24px;box-sizing:border-box}
+   .habix-camera-modal .jcf-stage{position:relative;inset:auto;width:min(1100px,92dvw);
+    max-height:86dvh;aspect-ratio:16/9;border-radius:24px;
+    box-shadow:0 24px 80px rgba(0,0,0,.55)}
    .habix-camera-fullscreen img,.habix-camera-fullscreen ha-camera-stream{position:absolute;inset:0;width:100%;height:100%;
     object-fit:contain;display:block}
    .habix-camera-fullscreen .jcf-live{position:absolute;top:max(18px,env(safe-area-inset-top));left:18px;z-index:3;
@@ -86,15 +99,17 @@ class HabixCameraCard extends HTMLElement{
    .habix-camera-fullscreen .jcf-name{position:absolute;left:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:3;
     font-weight:700;font-size:20px;text-shadow:0 1px 6px #000}
    .habix-camera-fullscreen .jcf-name small{display:block;font-size:13px;font-weight:500;margin-top:3px}
-   .habix-camera-fullscreen .jcf-msg{position:absolute;z-index:4;background:rgba(0,0,0,.72);border-radius:99px;
-    padding:10px 18px;font-weight:700}
+   .habix-camera-fullscreen .jcf-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    z-index:4;background:rgba(0,0,0,.72);border-radius:99px;padding:10px 18px;font-weight:700}
    .habix-camera-fullscreen .jcf-ctrl{transition:opacity .3s}
    .habix-camera-fullscreen .jcf-hide{opacity:0;pointer-events:none}
   </style>
-  ${pic?`<img src="${jgEsc(pic)}" alt="">`:""}<ha-camera-stream></ha-camera-stream>
-  <span class="jcf-live jcf-ctrl">Avvio live…</span>
-  <button class="jcf-close jcf-ctrl" aria-label="Chiudi">✕</button>
-  <span class="jcf-name jcf-ctrl">${jgEsc(name)}<small>${time}</small></span>`;
+  <div class="jcf-stage" role="dialog" aria-modal="true" aria-label="${jgEsc(name)}">
+   ${pic?`<img src="${jgEsc(pic)}" alt="">`:""}<ha-camera-stream></ha-camera-stream>
+   <span class="jcf-live jcf-ctrl">Avvio live…</span>
+   <button class="jcf-close jcf-ctrl" aria-label="Chiudi">✕</button>
+   <span class="jcf-name jcf-ctrl">${jgEsc(name)}<small>${time}</small></span>
+  </div>`;
   document.body.appendChild(fs);this._fs=fs;
   this._fsOverflow=document.body.style.overflow;document.body.style.overflow="hidden";
   const stream=fs.querySelector("ha-camera-stream");
@@ -108,18 +123,19 @@ class HabixCameraCard extends HTMLElement{
    else if(Date.now()-started>20000){
     clearInterval(this._fsPoll);
     const msg=document.createElement("div");msg.className="jcf-msg";
-    msg.textContent="Live non disponibile";fs.appendChild(msg);
+    msg.textContent="Live non disponibile";fs.querySelector(".jcf-stage").appendChild(msg);
     setTimeout(()=>this._closeFullscreen(),2000);
    }
   },250);
   stream.addEventListener("error",()=>{
    const msg=document.createElement("div");msg.className="jcf-msg";
-   msg.textContent="Live non disponibile";fs.appendChild(msg);
+   msg.textContent="Live non disponibile";fs.querySelector(".jcf-stage").appendChild(msg);
    setTimeout(()=>this._closeFullscreen(),2000);
   },true);
   fs.querySelector(".jcf-close").addEventListener("click",e=>{
    e.stopPropagation();this._closeFullscreen();});
-  fs.addEventListener("click",()=>{
+  fs.addEventListener("click",e=>{
+   if(!mobile&&e.target===fs){this._closeFullscreen();return;}
    const hidden=fs.querySelector(".jcf-ctrl")?.classList.contains("jcf-hide");
    if(hidden)this._fsShowControls();
    else{clearTimeout(this._fsTimer);fs.querySelectorAll(".jcf-ctrl")
@@ -128,7 +144,7 @@ class HabixCameraCard extends HTMLElement{
   let y0=null;
   fs.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;},{passive:true});
   fs.addEventListener("touchend",e=>{
-   if(y0!==null&&e.changedTouches[0].clientY-y0>80)this._closeFullscreen();y0=null;
+   if(mobile&&y0!==null&&e.changedTouches[0].clientY-y0>80)this._closeFullscreen();y0=null;
   },{passive:true});
   this._fsKey=e=>{if(e.key==="Escape"){e.stopPropagation();this._closeFullscreen();}};
   document.addEventListener("keydown",this._fsKey,true);
@@ -142,7 +158,7 @@ class HabixCameraCard extends HTMLElement{
    else if(this._fsNative&&this._fs===fs)this._closeFullscreen();
   };
   document.addEventListener("fullscreenchange",this._fsChange);
-  fs.requestFullscreen?.({navigationUI:"hide"}).catch(()=>{});
+  if(mobile)fs.requestFullscreen?.({navigationUI:"hide"}).catch(()=>{});
   this._fsShowControls();
  }
  _chipBattery(){
@@ -232,7 +248,7 @@ class HabixCameraCard extends HTMLElement{
    .chip.warn{color:#ffb340}.chip.bad{color:#ff6b5e}
    button.chip{cursor:pointer}button.chip.on{color:#7ee2a0;border-color:rgba(126,226,160,.4)}
   </style><ha-card>
-   <div class="cam" id="cam" title="${this._live?"Tocca per snapshot":"Tocca per live a schermo intero"}">
+   <div class="cam" id="cam" title="${this._live?"Tocca per snapshot":"Tocca per live ingrandita"}">
     ${this._live&&!offline?`<ha-camera-stream></ha-camera-stream><span class="live"><i></i>LIVE</span>`
       :pic&&!offline?`<img src="${jgEsc(pic)}" alt="">`:`<span class="off-ico"><ha-icon icon="mdi:cctv-off"></ha-icon></span>`}
     ${this._live?"":`<span class="when">${offline?"Offline":jgEsc(when)}</span>`}
