@@ -541,7 +541,10 @@ class JarvisTabsCard extends HTMLElement{
 // Contenitore responsive dichiarativo, sostituto di Layout Card.
 // Config: {cards, columns|column_template|min_column_width, tablet_columns,
 // mobile_columns, areas, tablet_areas, mobile_areas, gap, breakpoint,
-// tablet_breakpoint, align_items, margin, padding, card_margin}. Le card
+// tablet_breakpoint, container_breakpoints, align_items, margin, padding,
+// card_margin}. Con container_breakpoints i breakpoint misurano la larghezza
+// reale della card (utile con sidebar aperta o finestra affiancata), non
+// quella della finestra. Le card
 // figlie possono dichiarare grid_area oppure view_layout:
 // {"grid-area": nome, "grid-column": valore}.
 // Spaziature di default identiche a Layout Card: contenitore con margine
@@ -604,6 +607,13 @@ class JarvisGridCard extends HTMLElement{
  }
  getGridOptions(){return{columns:12,min_columns:4,rows:"auto"};}
  _mode(){
+  if(this._config.container_breakpoints&&this._containerWidth>0){
+   const breakpoint=jgGridNumber(this._config.breakpoint,800,1);
+   const tabletBreakpoint=jgGridNumber(this._config.tablet_breakpoint,1500,breakpoint+1);
+   if(this._containerWidth<=breakpoint)return"mobile";
+   if(this._containerWidth<=tabletBreakpoint&&(this._config.tablet_columns||this._config.tablet_column_template||this._config.tablet_areas))return"tablet";
+   return"desktop";
+  }
   if(this._mobileMql?.matches)return"mobile";
   if(this._tabletMql?.matches&&(this._config.tablet_columns||this._config.tablet_column_template||this._config.tablet_areas))return"tablet";
   return"desktop";
@@ -666,6 +676,16 @@ class JarvisGridCard extends HTMLElement{
  }
  _setupMediaQueries(){
   this._teardownMediaQueries();
+  if(this._config.container_breakpoints&&typeof ResizeObserver!=="undefined"){
+   this._containerWidth=this.getBoundingClientRect?.().width||0;
+   this._resizeObserver=new ResizeObserver(entries=>{
+    const width=entries[0]?.contentRect?.width||0;
+    if(Math.abs(width-(this._containerWidth||0))<1)return;
+    this._containerWidth=width;
+    this._applyLayout();
+   });
+   this._resizeObserver.observe(this);
+  }
   const breakpoint=jgGridNumber(this._config.breakpoint,800,1);
   const tabletBreakpoint=jgGridNumber(this._config.tablet_breakpoint,1500,breakpoint+1);
   this._mobileMql=window.matchMedia(`(max-width: ${breakpoint}px)`);
@@ -676,6 +696,8 @@ class JarvisGridCard extends HTMLElement{
   this._applyLayout();
  }
  _teardownMediaQueries(){
+  this._resizeObserver?.disconnect();
+  this._resizeObserver=null;
   if(this._mediaListener){
    this._mobileMql?.removeEventListener("change",this._mediaListener);
    this._tabletMql?.removeEventListener("change",this._mediaListener);

@@ -50,6 +50,14 @@ class CardsStaticTest(unittest.TestCase):
         for name in _all_js():
             self.assertIn(f'"/jarvis_cards/{name}"', const, name)
 
+    def test_grid_container_breakpoints(self):
+        files = _all_js()
+        generic = files["jarvis-generic-cards.js"]
+        editors = files["jarvis-editors.js"]
+        self.assertIn("container_breakpoints", generic)
+        self.assertIn("new ResizeObserver", generic)
+        self.assertIn('name: "container_breakpoints"', editors)
+
     def test_no_personal_defaults(self):
         joined = "\n".join(_all_js().values())
         # Nessun servizio di notifica personale di default nelle card.

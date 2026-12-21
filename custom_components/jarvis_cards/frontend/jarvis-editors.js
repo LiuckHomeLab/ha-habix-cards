@@ -100,7 +100,10 @@ const JE_SCHEMAS = {
       { name: "breakpoint", label: "Breakpoint telefono px", default: 800,
         selector: { number: { min: 320, max: 1600, step: 10, mode: "box" } } },
       { name: "tablet_breakpoint", label: "Breakpoint tablet px", default: 1500,
-        selector: { number: { min: 640, max: 2400, step: 10, mode: "box" } } },
+        selector: { number: { min: 320, max: 2400, step: 10, mode: "box" } } },
+      { name: "container_breakpoints",
+        label: "Breakpoint sulla larghezza della card (non della finestra)",
+        default: false, selector: { boolean: {} } },
       { name: "align_items", label: "Allineamento verticale", default: "stretch",
         selector: { select: { mode: "dropdown", options: [
           { value: "stretch", label: "Estendi" },
