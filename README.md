@@ -1,5 +1,7 @@
 # Jarvis Cards
 
+![Jarvis Cards](custom_components/jarvis_cards/brand/logo.png)
+
 Card Lovelace generiche per Home Assistant.
 
 La lista della spesa non fa più parte di Jarvis Cards: è l'integrazione separata [Smart Basket](https://github.com/LiuckHomeLab/ha-smart-basket) (`custom:smart-basket-card`).
