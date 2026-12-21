@@ -158,7 +158,7 @@ const JC_WX_CSS = `
 class HabixWelcomeCard extends HTMLElement {
   static getConfigElement(){return document.createElement("habix-welcome-card-editor");}
   static getStubConfig(hass){return{weather_entity:jcStubEntity(hass,["weather"],"weather.casa")};}
-  constructor(){ super(); this.attachShadow({mode:"open"}); }
+  constructor(){ super(); this.attachShadow({mode:"open"}); this._feedback={}; this._feedbackTimers={}; }
   setConfig(config){
     if(!config.weather_entity && !config.buttons) throw new Error("weather_entity o buttons richiesti");
     this._config = config;
@@ -166,7 +166,8 @@ class HabixWelcomeCard extends HTMLElement {
     this._render();
   }
   set hass(hass){ this._hass = hass; this._render(); }
-  disconnectedCallback(){ document.removeEventListener("keydown", this._wxKey); }
+  disconnectedCallback(){ document.removeEventListener("keydown", this._wxKey);
+    Object.values(this._feedbackTimers || {}).forEach((t) => clearTimeout(t)); }
   getCardSize(){ return 4; }
   getGridOptions(){ return {columns:12, min_columns:6, rows:"auto"}; }
   _greeting(){
@@ -194,10 +195,66 @@ class HabixWelcomeCard extends HTMLElement {
     const temp = s.attributes.temperature;
     return `${cond}${temp != null ? " · " + jcNum(temp) + " °C" : ""}`;
   }
-  _button(b){
+  _feedbackEntity(b){ return b.feedback_entity || (b.state_entity?.startsWith("lock.") ? b.state_entity : null); }
+  _checkFeedback(){
+    let changed = false;
+    (this._config?.buttons || []).forEach((b, i) => {
+      const fb = this._feedback[i];
+      if(!fb || fb.phase !== "pending") return;
+      const entityId = this._feedbackEntity(b);
+      const obj = entityId ? this._hass?.states[entityId] : undefined;
+      const confirmState = b.feedback_state || (entityId?.startsWith("lock.") ? "unlocked" : null);
+      const lastUnlocked = obj?.attributes?.last_unlocked;
+      const unlockedAt = lastUnlocked ? new Date(lastUnlocked).getTime() : NaN;
+      const confirmed = (confirmState && obj?.state === confirmState) ||
+        (lastUnlocked && lastUnlocked !== fb.baselineLastUnlocked && unlockedAt >= fb.startedAt - 2000);
+      if(confirmed){
+        clearTimeout(this._feedbackTimers[i]);
+        this._feedback[i] = {...fb, phase:"success"};
+        this._feedbackTimers[i] = setTimeout(() => {
+          delete this._feedback[i]; this._sig = null; this._render();
+        }, 8000);
+        changed = true;
+      }
+    });
+    return changed;
+  }
+  _startFeedback(b, i){
+    const entityId = this._feedbackEntity(b);
+    if(!entityId || this._feedback[i]?.phase === "pending") return false;
+    clearTimeout(this._feedbackTimers[i]);
+    this._feedback[i] = {phase:"pending", startedAt:Date.now(),
+      baselineLastUnlocked:this._hass?.states[entityId]?.attributes?.last_unlocked || null};
+    this._feedbackTimers[i] = setTimeout(() => {
+      if(this._feedback[i]?.phase !== "pending") return;
+      this._feedback[i] = {...this._feedback[i], phase:"error"};
+      this._sig = null; this._render();
+      this._feedbackTimers[i] = setTimeout(() => {
+        delete this._feedback[i]; this._sig = null; this._render();
+      }, 5000);
+    }, 12000);
+    this._sig = null; this._render();
+    return true;
+  }
+  _button(b, i){
     const stateObj = b.state_entity ? this._hass?.states[b.state_entity] : undefined;
     const st = stateObj?.state;
     let over = (st && b.state_map && b.state_map[st]) || {};
+    const fb = this._feedback[i];
+    if(fb){
+      const base = b.name || "Cancelletto";
+      if(fb.phase === "pending")
+        over = {name:b.feedback_pending_label || `${base}\ninvio…`, icon:b.icon || "mdi:gate", color:b.color || "yellow"};
+      else if(fb.phase === "success")
+        over = {name:b.feedback_label || `${base}\naperto ✓`, icon:"mdi:gate-open", color:"green"};
+      else if(fb.phase === "error")
+        over = {name:b.feedback_error_label || `${base}\nnon confermato`, icon:"mdi:alert-circle-outline", color:"red"};
+    } else if(!Object.keys(over).length && b.state_entity?.startsWith("lock.")){
+      if(st === "unlocked")
+        over = {name:b.feedback_label || `${b.name || "Cancelletto"}\naperto ✓`, icon:"mdi:gate-open", color:"green"};
+      else if(st === "unlocking")
+        over = {name:b.feedback_pending_label || `${b.name || "Cancelletto"}\ninvio…`, icon:b.icon || "mdi:gate", color:b.color || "yellow"};
+    }
     // Fallback nativo per le cover (es. Basculante): anche senza state_map
     // in configurazione, aperta = rossa + garage-open, chiusa = verde.
     if(!Object.keys(over).length && b.state_entity?.startsWith("cover.")){
@@ -215,12 +272,13 @@ class HabixWelcomeCard extends HTMLElement {
     const badgeVal = b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null;
     const badge = badgeVal != null && !["unknown","unavailable",""].includes(String(badgeVal))
       ? `<span class="bdg">${jcEsc(badgeVal)}</span>` : "";
-    return `<button class="scene" data-entity="${jcEsc(b.entity_id || "")}" style="--rgb:${rgb};--fg:${fg}">
+    return `<button class="scene${fb?.phase === "pending" ? " pending" : ""}" data-entity="${jcEsc(b.entity_id || "")}" aria-live="polite" style="--rgb:${rgb};--fg:${fg}">
       <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon>${badge}</span>
       <span class="nm">${jcEsc(name).replace(/\\n/g,"<br>")}</span></button>`;
   }
   _render(){
     if(!this._config) return;
+    this._checkFeedback();
     const c0 = this._config;
     const wx = this._hass?.states[c0.weather_entity];
     const now = new Date();
@@ -230,8 +288,10 @@ class HabixWelcomeCard extends HTMLElement {
       (c0.buttons || []).map((b) => [
         b.state_entity ? this._hass?.states[b.state_entity]?.state : null,
         b.state_entity ? this._hass?.states[b.state_entity]?.attributes?.is_closed : null,
+        this._feedbackEntity(b) ? this._hass?.states[this._feedbackEntity(b)]?.state : null,
+        this._feedbackEntity(b) ? this._hass?.states[this._feedbackEntity(b)]?.attributes?.last_unlocked : null,
         b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null]),
-      now.toDateString(), now.getHours()]);
+      now.toDateString(), now.getHours(), this._feedback]);
     if(sig === this._sig) return;
     this._sig = sig;
     if(!this._built){
@@ -264,6 +324,9 @@ class HabixWelcomeCard extends HTMLElement {
       .scene .ic ha-icon{--mdc-icon-size:28px}
       .scene .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ffc107;color:#1c1c1e;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
       .scene .nm{display:block;min-height:2.5em;line-height:1.25;white-space:normal;overflow-wrap:break-word}
+      .scene.pending .ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;
+        border:3px solid rgba(255,255,255,.18);border-top-color:#fff;animation:jc-spin .8s linear infinite}
+      @keyframes jc-spin{to{transform:rotate(360deg)}}
     </style>
     <ha-card><div class="wrap">
       <div class="top">
@@ -272,12 +335,14 @@ class HabixWelcomeCard extends HTMLElement {
       </div>
       <div class="hi">${this._greeting()}</div>
       <div class="weather">${jcEsc(this._weather())}</div>
-      ${collapsed ? "" : `<div class="scene-label">Scene</div><div class="scenes" style="--cols:${Math.min((c.buttons||[]).length||3,4)}">${(c.buttons || []).map((b) => this._button(b)).join("")}</div>`}
+      ${collapsed ? "" : `<div class="scene-label">Scene</div><div class="scenes" style="--cols:${Math.min((c.buttons||[]).length||3,4)}">${(c.buttons || []).map((b, i) => this._button(b, i)).join("")}</div>`}
     </div></ha-card>`;
     this.shadowRoot.querySelector("#chev")?.addEventListener("click", () =>
       this._hass?.callService("input_boolean", "toggle", {entity_id: c.collapse_entity}));
     this.shadowRoot.querySelectorAll(".scene").forEach((el, i) => el.addEventListener("click", () => {
       const b = c.buttons[i];
+      if(this._feedback[i]?.phase === "pending") return;
+      this._startFeedback(b, i);
       jcAction(this, this._hass, b.tap_action || {action:"toggle"}, b.entity_id);
     }));
     this.shadowRoot.querySelector("#wxchip")?.addEventListener("click", () => this._openWeather());
