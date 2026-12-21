@@ -75,6 +75,14 @@ class CardsStaticTest(unittest.TestCase):
         self.assertIn("if(mobile)fs.requestFullscreen", generic)
         self.assertIn("c.fullscreen!==false", generic)
         self.assertIn('name: "fullscreen"', editors)
+        # Rotella di caricamento finche' lo stream non espone un frame.
+        self.assertIn("jcf-loading", generic)
+        self.assertIn("jcf-spinner", generic)
+        self.assertIn('class="loading"', generic)
+        self.assertIn('class="spinner"', generic)
+        self.assertIn("Caricamento live…", generic)
+        self.assertIn("video.readyState>=2", generic)
+        self.assertIn("img?.complete&&img.naturalWidth>0", generic)
 
     def test_no_personal_defaults(self):
         joined = "\n".join(_all_js().values())

@@ -51,7 +51,30 @@ class HabixCameraCard extends HTMLElement{
  getCardSize(){return 4;}
  getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
 
- disconnectedCallback(){this._closeFullscreen(true);}
+ disconnectedCallback(){this._inlineCancelWatch?.();this._closeFullscreen(true);}
+ _watchLiveStream(stream,onReady,onTimeout){
+  // La rotella resta finche' ha-camera-stream non espone un primo frame:
+  // video con dati disponibili oppure immagine MJPEG caricata. Alcuni
+  // stream non espongono ne' video ne' img nel shadow DOM: in quel caso
+  // dopo 3 s si assume avviato, come gia' faceva il badge LIVE.
+  const started=Date.now();let done=false;
+  const finish=callback=>{
+   if(done)return;done=true;clearInterval(timer);callback?.();
+  };
+  const timer=setInterval(()=>{
+   const video=stream.shadowRoot?.querySelector("video");
+   const img=stream.shadowRoot?.querySelector("img");
+   if((video&&video.readyState>=2)||(img?.complete&&img.naturalWidth>0)){
+    finish(onReady);
+   }else if(!video&&!img&&Date.now()-started>3000){
+    finish(onReady);
+   }else if(Date.now()-started>20000){
+    finish(onTimeout);
+   }
+  },250);
+  stream.addEventListener("error",()=>finish(onTimeout),true);
+  return()=>finish();
+ }
  _fsShowControls(){
   if(!this._fs)return;
   this._fs.querySelectorAll(".jcf-ctrl").forEach(e=>e.classList.remove("jcf-hide"));
@@ -61,7 +84,7 @@ class HabixCameraCard extends HTMLElement{
  }
  _closeFullscreen(fromHistory=false){
   const fs=this._fs;if(!fs)return;
-  this._fs=null;clearTimeout(this._fsTimer);clearInterval(this._fsPoll);
+  this._fs=null;clearTimeout(this._fsTimer);this._fsCancelWatch?.();this._fsCancelWatch=null;
   document.removeEventListener("keydown",this._fsKey,true);
   document.removeEventListener("fullscreenchange",this._fsChange);
   window.removeEventListener("popstate",this._fsPop);
@@ -101,11 +124,26 @@ class HabixCameraCard extends HTMLElement{
    .habix-camera-fullscreen .jcf-name small{display:block;font-size:13px;font-weight:500;margin-top:3px}
    .habix-camera-fullscreen .jcf-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
     z-index:4;background:rgba(0,0,0,.72);border-radius:99px;padding:10px 18px;font-weight:700}
+   .habix-camera-fullscreen .jcf-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    z-index:4;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;
+    background:rgba(0,0,0,.58);border-radius:24px;padding:20px 24px;font-weight:700;
+    text-shadow:0 1px 6px #000;transition:opacity .25s}
+   .habix-camera-fullscreen .jcf-loading.jcf-done{opacity:0}
+   .habix-camera-fullscreen .jcf-spinner{width:46px;height:46px;border-radius:50%;
+    border:5px solid rgba(255,255,255,.28);border-top-color:#fff;
+    animation:jcf-spin .8s linear infinite}
+   @keyframes jcf-spin{to{transform:rotate(360deg)}}
+   @media(prefers-reduced-motion:reduce){
+    .habix-camera-fullscreen .jcf-spinner{animation-duration:2s}
+   }
    .habix-camera-fullscreen .jcf-ctrl{transition:opacity .3s}
    .habix-camera-fullscreen .jcf-hide{opacity:0;pointer-events:none}
   </style>
   <div class="jcf-stage" role="dialog" aria-modal="true" aria-label="${jgEsc(name)}">
    ${pic?`<img src="${jgEsc(pic)}" alt="">`:""}<ha-camera-stream></ha-camera-stream>
+   <div class="jcf-loading" role="status" aria-live="polite">
+    <span class="jcf-spinner" aria-hidden="true"></span><span>Caricamento live…</span>
+   </div>
    <span class="jcf-live jcf-ctrl">Avvio live…</span>
    <button class="jcf-close jcf-ctrl" aria-label="Chiudi">✕</button>
    <span class="jcf-name jcf-ctrl">${jgEsc(name)}<small>${time}</small></span>
@@ -115,23 +153,21 @@ class HabixCameraCard extends HTMLElement{
   const stream=fs.querySelector("ha-camera-stream");
   stream.hass=this._hass;stream.stateObj=live;
   const badge=fs.querySelector(".jcf-live");
-  const started=Date.now();
-  this._fsPoll=setInterval(()=>{
-   const video=stream.shadowRoot?.querySelector("video");
-   if(video&&video.readyState>=2){badge.textContent="● LIVE";clearInterval(this._fsPoll);}
-   else if(!video&&Date.now()-started>3000){badge.textContent="● LIVE";clearInterval(this._fsPoll);}
-   else if(Date.now()-started>20000){
-    clearInterval(this._fsPoll);
-    const msg=document.createElement("div");msg.className="jcf-msg";
-    msg.textContent="Live non disponibile";fs.querySelector(".jcf-stage").appendChild(msg);
-    setTimeout(()=>this._closeFullscreen(),2000);
-   }
-  },250);
-  stream.addEventListener("error",()=>{
+  const loading=fs.querySelector(".jcf-loading");
+  const hideLoading=()=>{
+   if(!loading||loading.classList.contains("jcf-done"))return;
+   loading.classList.add("jcf-done");
+   setTimeout(()=>loading.remove(),300);
+  };
+  this._fsCancelWatch=this._watchLiveStream(stream,()=>{
+   badge.textContent="● LIVE";hideLoading();
+  },()=>{
+   hideLoading();
+   if(this._fs!==fs||fs.querySelector(".jcf-msg"))return;
    const msg=document.createElement("div");msg.className="jcf-msg";
    msg.textContent="Live non disponibile";fs.querySelector(".jcf-stage").appendChild(msg);
-   setTimeout(()=>this._closeFullscreen(),2000);
-  },true);
+   setTimeout(()=>{if(this._fs===fs)this._closeFullscreen();},2000);
+  });
   fs.querySelector(".jcf-close").addEventListener("click",e=>{
    e.stopPropagation();this._closeFullscreen();});
   fs.addEventListener("click",e=>{
@@ -238,9 +274,19 @@ class HabixCameraCard extends HTMLElement{
    .when{position:absolute;left:14px;bottom:36px;font-size:12px;color:#e3e6ea;text-shadow:0 1px 6px #000;z-index:2}
    .play{position:absolute;right:12px;bottom:12px;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;color:#fff;z-index:2}
    .play ha-icon{--mdc-icon-size:22px}
-   .live{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;background:rgba(200,30,30,.92);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 10px;border-radius:99px;z-index:2}
+   .live{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;background:rgba(200,30,30,.92);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 10px;border-radius:99px;z-index:3}
    .live i{width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1.2s infinite}
    @keyframes blink{50%{opacity:.25}}
+   .loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
+    display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;
+    background:rgba(0,0,0,.58);color:#fff;border-radius:20px;padding:16px 20px;
+    font-size:13px;font-weight:700;text-shadow:0 1px 6px #000;transition:opacity .25s}
+   .loading.done{opacity:0}
+   .spinner{width:38px;height:38px;border-radius:50%;
+    border:4px solid rgba(255,255,255,.28);border-top-color:#fff;
+    animation:habix-camera-spin .8s linear infinite}
+   @keyframes habix-camera-spin{to{transform:rotate(360deg)}}
+   @media(prefers-reduced-motion:reduce){.spinner{animation-duration:2s}}
    .off-ico{position:absolute;inset:0;display:grid;place-items:center;color:#8a8f98}.off-ico ha-icon{--mdc-icon-size:48px}
    .chips{display:flex;gap:8px;padding:10px 12px 12px;flex-wrap:wrap}
    .chip{display:inline-flex;align-items:center;gap:6px;background:var(--secondary-background-color,#2a2a2c);color:var(--primary-text-color,#c9c9cd);font-size:12px;padding:6px 11px;border-radius:99px;border:1px solid transparent;font:inherit}
@@ -249,7 +295,10 @@ class HabixCameraCard extends HTMLElement{
    button.chip{cursor:pointer}button.chip.on{color:#7ee2a0;border-color:rgba(126,226,160,.4)}
   </style><ha-card>
    <div class="cam" id="cam" title="${this._live?"Tocca per snapshot":"Tocca per live ingrandita"}">
-    ${this._live&&!offline?`<ha-camera-stream></ha-camera-stream><span class="live"><i></i>LIVE</span>`
+    ${this._live&&!offline?`${pic?`<img src="${jgEsc(pic)}" alt="">`:""}<ha-camera-stream></ha-camera-stream>
+      <div class="loading" role="status" aria-live="polite">
+       <span class="spinner" aria-hidden="true"></span><span>Caricamento live…</span>
+      </div><span class="live">Avvio live…</span>`
       :pic&&!offline?`<img src="${jgEsc(pic)}" alt="">`:`<span class="off-ico"><ha-icon icon="mdi:cctv-off"></ha-icon></span>`}
     ${this._live?"":`<span class="when">${offline?"Offline":jgEsc(when)}</span>`}
     <span class="name">${jgEsc(name)}</span>
@@ -257,9 +306,24 @@ class HabixCameraCard extends HTMLElement{
    </div>
    ${chips?`<div class="chips">${chips}</div>`:""}
   </ha-card>`;
+  this._inlineCancelWatch?.();this._inlineCancelWatch=null;
   if(this._live&&live){
-   const stream=this._fs?.querySelector("ha-camera-stream")||this.shadowRoot.querySelector("ha-camera-stream");
-   if(stream){stream.hass=this._hass;stream.stateObj=live;}
+   const stream=this.shadowRoot.querySelector("ha-camera-stream");
+   if(stream){
+    stream.hass=this._hass;stream.stateObj=live;
+    const badge=this.shadowRoot.querySelector(".live");
+    const loading=this.shadowRoot.querySelector(".loading");
+    const hideLoading=()=>{
+     if(!loading||loading.classList.contains("done"))return;
+     loading.classList.add("done");
+     setTimeout(()=>loading.remove(),300);
+    };
+    this._inlineCancelWatch=this._watchLiveStream(stream,()=>{
+     if(badge)badge.innerHTML="<i></i>LIVE";hideLoading();
+    },()=>{
+     if(badge)badge.textContent="Live non disponibile";hideLoading();
+    });
+   }
   }
   this.shadowRoot.querySelector("#cam")?.addEventListener("click",()=>{
    if(c.tap_action){jgAction(this,this._hass,c.tap_action,liveId);return;}
