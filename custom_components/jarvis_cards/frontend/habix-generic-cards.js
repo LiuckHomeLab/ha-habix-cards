@@ -1,4 +1,4 @@
-// Jarvis Cards — camera / preset chips / status
+// Habix Cards — camera / preset chips / status
 const JG_COLORS={red:["244,67,54","#ef5350"],green:["76,175,80","#66bb6a"],orange:["255,152,0","#ffa726"],amber:["255,179,64","#ffb340"],blue:["33,150,243","#42a5f5"],purple:["156,39,176","#ba68c8"],grey:["158,158,158","#bdbdbd"],gray:["158,158,158","#bdbdbd"],yellow:["255,193,7","#ffc107"],deep_orange:["255,87,34","#ff7043"],"deep-orange":["255,87,34","#ff7043"],teal:["0,150,136","#4db6ac"],pink:["233,30,99","#f06292"]};
 const jgColor=n=>JG_COLORS[n]||JG_COLORS.grey;
 const jgEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -42,8 +42,8 @@ function jgAgo(iso){
 }
 
 // ------------------------------------------------------------------ camera
-class JarvisCameraCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-camera-card-editor");}
+class HabixCameraCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-camera-card-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["camera"],"camera.esempio")};}
  constructor(){super();this.attachShadow({mode:"open"});this._live=false;this._fs=null;}
  setConfig(config){if(!config.entity&&!config.snapshot_entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
@@ -72,24 +72,24 @@ class JarvisCameraCard extends HTMLElement{
  }
  _openFullscreen(name,pic,live){
   this._closeFullscreen(true);
-  const fs=document.createElement("div");fs.className="jarvis-camera-fullscreen";
+  const fs=document.createElement("div");fs.className="habix-camera-fullscreen";
   const time=new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   fs.innerHTML=`<style>
-   .jarvis-camera-fullscreen{position:fixed;inset:0;width:100dvw;height:100dvh;background:#000;z-index:9999;
+   .habix-camera-fullscreen{position:fixed;inset:0;width:100dvw;height:100dvh;background:#000;z-index:9999;
     display:grid;place-items:center;overflow:hidden;color:#fff;font-family:system-ui,sans-serif}
-   .jarvis-camera-fullscreen img,.jarvis-camera-fullscreen ha-camera-stream{position:absolute;inset:0;width:100%;height:100%;
+   .habix-camera-fullscreen img,.habix-camera-fullscreen ha-camera-stream{position:absolute;inset:0;width:100%;height:100%;
     object-fit:contain;display:block}
-   .jarvis-camera-fullscreen .jcf-live{position:absolute;top:max(18px,env(safe-area-inset-top));left:18px;z-index:3;
+   .habix-camera-fullscreen .jcf-live{position:absolute;top:max(18px,env(safe-area-inset-top));left:18px;z-index:3;
     background:#c81e1e;border-radius:99px;padding:6px 14px;font-weight:800;font-size:13px;letter-spacing:.05em}
-   .jarvis-camera-fullscreen .jcf-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:3;
+   .habix-camera-fullscreen .jcf-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:3;
     width:52px;height:52px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:24px;cursor:pointer}
-   .jarvis-camera-fullscreen .jcf-name{position:absolute;left:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:3;
+   .habix-camera-fullscreen .jcf-name{position:absolute;left:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:3;
     font-weight:700;font-size:20px;text-shadow:0 1px 6px #000}
-   .jarvis-camera-fullscreen .jcf-name small{display:block;font-size:13px;font-weight:500;margin-top:3px}
-   .jarvis-camera-fullscreen .jcf-msg{position:absolute;z-index:4;background:rgba(0,0,0,.72);border-radius:99px;
+   .habix-camera-fullscreen .jcf-name small{display:block;font-size:13px;font-weight:500;margin-top:3px}
+   .habix-camera-fullscreen .jcf-msg{position:absolute;z-index:4;background:rgba(0,0,0,.72);border-radius:99px;
     padding:10px 18px;font-weight:700}
-   .jarvis-camera-fullscreen .jcf-ctrl{transition:opacity .3s}
-   .jarvis-camera-fullscreen .jcf-hide{opacity:0;pointer-events:none}
+   .habix-camera-fullscreen .jcf-ctrl{transition:opacity .3s}
+   .habix-camera-fullscreen .jcf-hide{opacity:0;pointer-events:none}
   </style>
   ${pic?`<img src="${jgEsc(pic)}" alt="">`:""}<ha-camera-stream></ha-camera-stream>
   <span class="jcf-live jcf-ctrl">Avvio live…</span>
@@ -134,7 +134,7 @@ class JarvisCameraCard extends HTMLElement{
   document.addEventListener("keydown",this._fsKey,true);
   this._fsPop=()=>this._closeFullscreen(true);
   window.addEventListener("popstate",this._fsPop);
-  try{history.pushState({jarvisCameraFullscreen:true},"",location.href);this._fsPushed=true;}
+  try{history.pushState({habixCameraFullscreen:true},"",location.href);this._fsPushed=true;}
   catch(e){this._fsPushed=false;}
   this._fsNative=false;
   this._fsChange=()=>{
@@ -266,8 +266,8 @@ const JG_PRESET_ICONS={auto:"mdi:clock-outline",eco:"mdi:leaf",holiday:"mdi:airp
  away:"mdi:home-export-outline",home:"mdi:home-outline"};
 const JG_PRESET_LABELS={auto:"Auto",eco:"Eco",holiday:"Vacanza",manual:"Manuale",party:"Boost",cleaning:"Pulizia",
  off:"Off",forced_off:"Forzato",none:"Nessuno",sleep:"Notte",comfort:"Comfort",away:"Fuori",home:"Casa"};
-class JarvisPresetChips extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-preset-chips-editor");}
+class HabixPresetChips extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-preset-chips-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["select","input_select","climate"],"select.esempio")};}
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
@@ -398,8 +398,8 @@ function jgAggregateState(hass,entities){
  if(active===0)return"all_inactive";
  return"mixed";
 }
-class JarvisStatusCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-status-card-editor");}
+class HabixStatusCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-status-card-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["sensor","binary_sensor"],"sensor.esempio"),name:"Stato"};}
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){
@@ -488,8 +488,8 @@ class JarvisStatusCard extends HTMLElement{
 // Chip parlanti: icona, nome e stato/valore; state_map per etichetta completa.
 // Config: {alignment:center|start|end, chips:[{entity,name,icon,color,
 //  state_map:{on:{label,icon,color}}, tap_action, decimals, unit}]}
-class JarvisChipsCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-chips-card-editor");}
+class HabixChipsCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-chips-card-editor");}
  static getStubConfig(hass){return{alignment:"start",chips:[
   {entity:jgStubEntity(hass,["sensor","binary_sensor"],"sensor.esempio"),name:"Stato"}]};}
  constructor(){super();this.attachShadow({mode:"open"});}
@@ -553,8 +553,8 @@ class JarvisChipsCard extends HTMLElement{
 // ------------------------------------------------------------------ tabs
 // Tab a pillola segmentata: attivo pieno, conteggio, ricordata per dispositivo.
 // Config: {id, tabs:[{label, icon, badge, card:{...}}]} oppure cards:[...] per tab.
-class JarvisTabsCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-tabs-card-editor");}
+class HabixTabsCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-tabs-card-editor");}
  static getStubConfig(){return{id:"tabs-esempio",tabs:[
   {label:"Prima",card:{type:"markdown",content:"**Prima tab**"}},
   {label:"Seconda",card:{type:"markdown",content:"**Seconda tab**"}}]};}
@@ -563,7 +563,7 @@ class JarvisTabsCard extends HTMLElement{
   if(!Array.isArray(config.tabs)||!config.tabs.length)throw new Error("tabs richiesto");
   this._config=config;
   this._id=config.id||config.tabs.map(t=>t.label||"").join("-");
-  const saved=Number(localStorage.getItem("jarvis-tabs:"+this._id));
+  const savedRaw=localStorage.getItem("habix-tabs:"+this._id)??localStorage.getItem("jarvis-tabs:"+this._id);const saved=savedRaw===null?NaN:Number(savedRaw);
   this._active=Number.isInteger(saved)&&saved>=0&&saved<config.tabs.length?saved:(config.active||0);
   this._built={};
   this._renderShell();
@@ -582,7 +582,7 @@ class JarvisTabsCard extends HTMLElement{
  }
  async _show(i){
   this._active=i;
-  localStorage.setItem("jarvis-tabs:"+this._id,String(i));
+  localStorage.setItem("habix-tabs:"+this._id,String(i));
   this.shadowRoot.querySelectorAll(".tab").forEach((el,j)=>{
    el.classList.toggle("active",j===i);
    el.setAttribute("aria-selected",j===i?"true":"false");
@@ -652,7 +652,7 @@ class JarvisTabsCard extends HTMLElement{
 // del tema --masonry-view-card-margin), oltre all'eventuale gap; nelle
 // griglie con aree nominate il margine card di default e' 0px, perche' le
 // tile (stanze) portano gia' il loro margine interno. Le card
-// figlie devono restare width:auto: molte card Jarvis dichiarano
+// figlie devono restare width:auto: molte card Habix dichiarano
 // width:100% sull'host e, con i margini, sforerebbero a destra della
 // colonna, lasciando un margine sinistro visibilmente piu grande.
 function jgGridNumber(value,fallback,min=0){
@@ -685,8 +685,8 @@ function jgGridSpacing(value,fallback){
   part==="0"||/^\d+(?:\.\d+)?(?:px|rem|em|%)$/.test(part));
  return valid?parts.join(" "):fallback;
 }
-class JarvisGridCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-grid-card-editor");}
+class HabixGridCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-grid-card-editor");}
  static getStubConfig(){return{columns:2,mobile_columns:1,cards:[
   {type:"markdown",content:"**Prima card**"},{type:"markdown",content:"**Seconda card**"}]};}
  constructor(){super();this.attachShadow({mode:"open"});this._cards=[];this._buildToken=0;}
@@ -757,11 +757,11 @@ class JarvisGridCard extends HTMLElement{
   grid.style.gridTemplateColumns=this._columnsTemplate(mode);
   grid.style.gridTemplateAreas=this._areas(mode);
   grid.style.gap=this._gap(mode);
-  // Griglia annidata in un'altra jarvis-grid: il margine esterno lo danno
+  // Griglia annidata in un'altra habix-grid: il margine esterno lo danno
   // gia' contenitore e card_margin della griglia madre; sommare anche il
   // margine contenitore di questa (0 4px) allargava il bordo esterno
   // rispetto alla plancia originale Layout Card (16px invece di 12px).
-  const nested=this.getRootNode?.()?.host?.tagName==="JARVIS-GRID-CARD";
+  const nested=["HABIX-GRID-CARD","JARVIS-GRID-CARD"].includes(this.getRootNode?.()?.host?.tagName);
   grid.style.margin=jgGridSpacing(this._config.margin,nested?"0px":"0px 4px");
   grid.style.padding=jgGridSpacing(this._config.padding,"4px 0px");
   // Griglia con aree nominate (stanze Home): le tile portano gia' il loro
@@ -769,7 +769,7 @@ class JarvisGridCard extends HTMLElement{
   // (4px 4px 8px) raddoppiava lo spazio tra le stanze (18px orizzontali,
   // 22px verticali invece di 10px). Default 0px, card_margin esplicito vince.
   const hasAreas=Boolean(this._config.areas||this._config.tablet_areas||this._config.mobile_areas);
-  grid.style.setProperty("--jarvis-grid-card-margin",
+  grid.style.setProperty("--habix-grid-card-margin",
    jgGridSpacing(this._config.card_margin,
     nested&&hasAreas?"0px":"var(--masonry-view-card-margin, 4px 4px 8px)"));
   grid.style.alignItems=["start","center","end","stretch"].includes(this._config.align_items)?this._config.align_items:"stretch";
@@ -827,7 +827,7 @@ class JarvisGridCard extends HTMLElement{
   this.shadowRoot.innerHTML=`<style>
    :host{display:block;width:100%;min-width:0;box-sizing:border-box;background:transparent}
    .grid{display:grid;min-width:0;box-sizing:border-box}
-   .grid>*{width:auto;max-width:100%;min-width:0;margin:var(--jarvis-grid-card-margin,var(--masonry-view-card-margin,4px 4px 8px))}
+   .grid>*{width:auto;max-width:100%;min-width:0;margin:var(--habix-grid-card-margin,var(--masonry-view-card-margin,4px 4px 8px))}
   </style><div class="grid"></div>`;
  }
  connectedCallback(){if(this._config){this._setupMediaQueries();}}
@@ -848,8 +848,8 @@ function jlHexHs(hex){const n=parseInt(hex.slice(1),16),r=(n>>16&255)/255,g=(n>>
  if(d){if(mx===r)h=60*(((g-b)/d)%6);else if(mx===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4);}
  return[(h+360)%360,mx?d/mx*100:0];}
 function jlTempColor(k){return k<3400?"#ffb46b":k<5000?"#ffe7c4":"#dbeafe";}
-class JarvisLightCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-light-card-editor");}
+class HabixLightCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-light-card-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["light"],"light.esempio")};}
  constructor(){super();this.attachShadow({mode:"open"});this._modalOpen=false;this._interacting=false;this._sendTimer=null;}
  setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._build();this._sync();}
@@ -1260,11 +1260,11 @@ function jgAlarmDetailHtml(data){
 // arm_users/disarm_users/default_admins, es. Fracarro Defender): chi non puo
 // ne armare ne disarmare non vede la card. Codice mai salvato: va al servizio
 // alarm_control_panel, verifica e permessi restano lato HA.
-// Apertura da notifica/link: ?jarvis-alarm=<entity_id> (o =1) apre subito la
+// Apertura da notifica/link: ?habix-alarm=<entity_id> (o =1; legacy ?jarvis-alarm=) apre subito la
 // modale dell'azione disponibile e rimuove il parametro, cosi chiudendola o
 // ricaricando la pagina non si riapre.
-class JarvisAlarmCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-alarm-card-editor");}
+class HabixAlarmCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-alarm-card-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["alarm_control_panel"],"alarm_control_panel.esempio")};}
  constructor(){
   super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._detailOpen=false;this._busy=false;this._err="";
@@ -1285,14 +1285,14 @@ class JarvisAlarmCard extends HTMLElement{
  _maybeOpenFromUrl(){
   if(this._open||!this._config?.entity||!this._hass)return;
   let value;
-  try{value=new URLSearchParams(window.location.search).get("jarvis-alarm");}
+  try{const params=new URLSearchParams(window.location.search);value=params.get("habix-alarm")??params.get("jarvis-alarm");}
   catch(e){return;}
   if(!value||(value!=="1"&&value!==this._config.entity))return;
   if(!this._state())return; // stato non ancora arrivato: riprova al prossimo hass
   const action=this._action();
   try{
    const url=new URL(window.location.href);
-   url.searchParams.delete("jarvis-alarm");
+   url.searchParams.delete("habix-alarm");url.searchParams.delete("jarvis-alarm");
    history.replaceState(history.state,"",url.pathname+url.search+url.hash);
   }catch(e){}
   if(action)this._openModal();
@@ -1529,9 +1529,9 @@ class JarvisAlarmCard extends HTMLElement{
 
 // Card dettaglio allarme autonoma (sola lettura): stessa visibilità e stessi
 // dati della modale dettaglio della card allarme. Arma/Disarma restano sulla
-// jarvis-alarm-card con modale codice.
-class JarvisAlarmDetailCard extends HTMLElement{
- static getConfigElement(){return document.createElement("jarvis-alarm-detail-card-editor");}
+// habix-alarm-card con modale codice.
+class HabixAlarmDetailCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-alarm-detail-card-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["alarm_control_panel"],"alarm_control_panel.esempio")};}
  constructor(){super();this.attachShadow({mode:"open"});}
  setConfig(config){if(!config.entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
@@ -1570,24 +1570,25 @@ class JarvisAlarmDetailCard extends HTMLElement{
  }
 }
 
-try{ if(!customElements.get("jarvis-camera-card")) customElements.define("jarvis-camera-card",JarvisCameraCard); }catch(e){}
-try{ if(!customElements.get("jarvis-preset-chips")) customElements.define("jarvis-preset-chips",JarvisPresetChips); }catch(e){}
-try{ if(!customElements.get("jarvis-status-card")) customElements.define("jarvis-status-card",JarvisStatusCard); }catch(e){}
-try{ if(!customElements.get("jarvis-chips-card")) customElements.define("jarvis-chips-card",JarvisChipsCard); }catch(e){}
-try{ if(!customElements.get("jarvis-tabs-card")) customElements.define("jarvis-tabs-card",JarvisTabsCard); }catch(e){}
-try{ if(!customElements.get("jarvis-grid-card")) customElements.define("jarvis-grid-card",JarvisGridCard); }catch(e){}
-try{ if(!customElements.get("jarvis-light-card")) customElements.define("jarvis-light-card",JarvisLightCard); }catch(e){}
-try{ if(!customElements.get("jarvis-alarm-card")) customElements.define("jarvis-alarm-card",JarvisAlarmCard); }catch(e){}
-try{ if(!customElements.get("jarvis-alarm-detail-card")) customElements.define("jarvis-alarm-detail-card",JarvisAlarmDetailCard); }catch(e){}
+function defineHabixCard(name,cls){try{if(!customElements.get(name))customElements.define(name,cls);}catch(e){}try{const legacy=name.replace(/^habix-/,"jarvis-");if(!customElements.get(legacy))customElements.define(legacy,class extends cls{});}catch(e){}}
+defineHabixCard("habix-camera-card",HabixCameraCard);
+defineHabixCard("habix-preset-chips",HabixPresetChips);
+defineHabixCard("habix-status-card",HabixStatusCard);
+defineHabixCard("habix-chips-card",HabixChipsCard);
+defineHabixCard("habix-tabs-card",HabixTabsCard);
+defineHabixCard("habix-grid-card",HabixGridCard);
+defineHabixCard("habix-light-card",HabixLightCard);
+defineHabixCard("habix-alarm-card",HabixAlarmCard);
+defineHabixCard("habix-alarm-detail-card",HabixAlarmDetailCard);
 window.customCards=window.customCards||[];
 window.customCards.push(
- {type:"jarvis-camera-card",preview:true,name:"Jarvis Camera",description:"Snapshot statico, live al tap, chip opzionali"},
- {type:"jarvis-preset-chips",preview:true,name:"Jarvis Preset Chips",description:"Preset a icona per select e climate"},
- {type:"jarvis-status-card",preview:true,name:"Jarvis Status",description:"Stato parlante, valore grande, aggregato o azione verticale"},
- {type:"jarvis-chips-card",preview:true,name:"Jarvis Chips",description:"Chip parlanti con stato e valore"},
- {type:"jarvis-tabs-card",preview:true,name:"Jarvis Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
- {type:"jarvis-grid-card",preview:true,name:"Jarvis Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
- {type:"jarvis-light-card",preview:true,name:"Jarvis Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
- {type:"jarvis-alarm-card",preview:true,name:"Jarvis Alarm",description:"Allarme compatto: tocco codice, pressione lunga dettaglio, nascosta ai non autorizzati"},
- {type:"jarvis-alarm-detail-card",preview:true,name:"Jarvis Alarm Detail",description:"Dettaglio allarme: partizioni, linee, guasti, eventi, nascosta ai non autorizzati"},
+ {type:"habix-camera-card",preview:true,name:"Habix Camera",description:"Snapshot statico, live al tap, chip opzionali"},
+ {type:"habix-preset-chips",preview:true,name:"Habix Preset Chips",description:"Preset a icona per select e climate"},
+ {type:"habix-status-card",preview:true,name:"Habix Status",description:"Stato parlante, valore grande, aggregato o azione verticale"},
+ {type:"habix-chips-card",preview:true,name:"Habix Chips",description:"Chip parlanti con stato e valore"},
+ {type:"habix-tabs-card",preview:true,name:"Habix Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
+ {type:"habix-grid-card",preview:true,name:"Habix Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
+ {type:"habix-light-card",preview:true,name:"Habix Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
+ {type:"habix-alarm-card",preview:true,name:"Habix Alarm",description:"Allarme compatto: tocco codice, pressione lunga dettaglio, nascosta ai non autorizzati"},
+ {type:"habix-alarm-detail-card",preview:true,name:"Habix Alarm Detail",description:"Dettaglio allarme: partizioni, linee, guasti, eventi, nascosta ai non autorizzati"},
 );

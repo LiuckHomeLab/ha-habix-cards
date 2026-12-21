@@ -9,11 +9,11 @@ _ROOT = pathlib.Path(__file__).resolve().parent.parent
 _FRONTEND = _ROOT / "custom_components" / "jarvis_cards" / "frontend"
 
 CARD_TYPES = [
-    "jarvis-collapsible-card", "jarvis-welcome-card", "jarvis-room-card",
-    "jarvis-person-card", "jarvis-title-card", "jarvis-camera-card",
-    "jarvis-preset-chips", "jarvis-status-card", "jarvis-chips-card",
-    "jarvis-tabs-card", "jarvis-grid-card", "jarvis-light-card",
-    "jarvis-alarm-card", "jarvis-alarm-detail-card",
+    "habix-collapsible-card", "habix-welcome-card", "habix-room-card",
+    "habix-person-card", "habix-title-card", "habix-camera-card",
+    "habix-preset-chips", "habix-status-card", "habix-chips-card",
+    "habix-tabs-card", "habix-grid-card", "habix-light-card",
+    "habix-alarm-card", "habix-alarm-detail-card",
 ]
 
 
@@ -25,17 +25,24 @@ class CardsStaticTest(unittest.TestCase):
     def test_every_card_defined_with_editor_and_stub(self):
         files = _all_js()
         joined = "\n".join(files.values())
-        editors = files["jarvis-editors.js"]
+        editors = files["habix-editors.js"]
         for card in CARD_TYPES:
-            self.assertIn(f'customElements.define("{card}"', joined, card)
+            self.assertIn(f'defineHabixCard("{card}"', joined, card)
             self.assertIn(f'document.createElement("{card}-editor")', joined, card)
             self.assertIn(f'"{card}-editor":', editors, card)
         # getStubConfig per ogni card (14 definizioni nelle card).
         stubs = sum(
             text.count("static getStubConfig")
-            for name, text in files.items() if name != "jarvis-editors.js"
+            for name, text in files.items() if name != "habix-editors.js"
         )
         self.assertEqual(stubs, len(CARD_TYPES))
+        # Alias legacy jarvis-*: registrati da defineHabixCard (sottoclasse)
+        # e editor legacy generati da quelli Habix.
+        self.assertIn('name.replace(/^habix-/,"jarvis-")', joined)
+        self.assertIn('tag.replace(/^habix-/, "jarvis-")', editors)
+        # Selettore HA: solo nomi Habix, nessun type jarvis in customCards.
+        self.assertNotIn('type:"jarvis-', joined)
+        self.assertNotIn('name:"Jarvis ', joined)
 
     def test_versions_aligned(self):
         manifest = json.loads(
@@ -52,17 +59,17 @@ class CardsStaticTest(unittest.TestCase):
 
     def test_grid_container_breakpoints(self):
         files = _all_js()
-        generic = files["jarvis-generic-cards.js"]
-        editors = files["jarvis-editors.js"]
+        generic = files["habix-generic-cards.js"]
+        editors = files["habix-editors.js"]
         self.assertIn("container_breakpoints", generic)
         self.assertIn("new ResizeObserver", generic)
         self.assertIn('name: "container_breakpoints"', editors)
 
     def test_camera_fullscreen(self):
         files = _all_js()
-        generic = files["jarvis-generic-cards.js"]
-        editors = files["jarvis-editors.js"]
-        self.assertIn("jarvis-camera-fullscreen", generic)
+        generic = files["habix-generic-cards.js"]
+        editors = files["habix-editors.js"]
+        self.assertIn("habix-camera-fullscreen", generic)
         self.assertIn("requestFullscreen", generic)
         self.assertIn("c.fullscreen!==false", generic)
         self.assertIn('name: "fullscreen"', editors)

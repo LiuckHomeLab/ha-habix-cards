@@ -1,4 +1,4 @@
-"""Jarvis Cards: card Lovelace generiche."""
+"""Habix Cards: card Lovelace generiche."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             for url in CARD_URLS:
                 add_extra_js_url(hass, f"{url}?v={VERSION}")
         except Exception:  # noqa: BLE001
-            _LOGGER.exception("Registrazione card Jarvis Cards fallita")
+            _LOGGER.exception("Registrazione card Habix Cards fallita")
     return True
 
 

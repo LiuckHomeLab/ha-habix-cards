@@ -1,4 +1,4 @@
-// Jarvis Cards — welcome / room / person / title
+// Habix Cards — welcome / room / person / title
 // Replica dello stile Lovelace Minimalist usato nella Home di Luca,
 // senza button-card né template ULM.
 const JC_COLORS = {
@@ -155,8 +155,8 @@ const JC_WX_CSS = `
 `;
 
 // ---------------------------------------------------------------- welcome
-class JarvisWelcomeCard extends HTMLElement {
-  static getConfigElement(){return document.createElement("jarvis-welcome-card-editor");}
+class HabixWelcomeCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("habix-welcome-card-editor");}
   static getStubConfig(hass){return{weather_entity:jcStubEntity(hass,["weather"],"weather.casa")};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
@@ -369,8 +369,8 @@ class JarvisWelcomeCard extends HTMLElement {
 }
 
 // ------------------------------------------------------------------- room
-class JarvisRoomCard extends HTMLElement {
-  static getConfigElement(){return document.createElement("jarvis-room-card-editor");}
+class HabixRoomCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("habix-room-card-editor");}
   static getStubConfig(hass){return{name:"Stanza",icon:"mdi:sofa",color:"yellow",
     entity:jcStubEntity(hass,["climate","sensor"],"sensor.temperatura")};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
@@ -408,9 +408,9 @@ class JarvisRoomCard extends HTMLElement {
     return entity.startsWith("light.") && modes.some((m) => ["hs","rgb","rgbw","rgbww","xy"].includes(m));
   }
   _openLightModal(sub){
-    if(!customElements.get("jarvis-light-card")) return false;
+    if(!customElements.get("habix-light-card")) return false;
     if(!this._lightModal){
-      this._lightModal = document.createElement("jarvis-light-card");
+      this._lightModal = document.createElement("habix-light-card");
       document.body.appendChild(this._lightModal);
     }
     this._lightModal.setConfig({entity:sub.entity_id, name:sub.name, icon:sub.icon, modal_only:true});
@@ -477,8 +477,8 @@ class JarvisRoomCard extends HTMLElement {
 }
 
 // ----------------------------------------------------------------- person
-class JarvisPersonCard extends HTMLElement {
-  static getConfigElement(){return document.createElement("jarvis-person-card-editor");}
+class HabixPersonCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("habix-person-card-editor");}
   static getStubConfig(hass){return{entity:jcStubEntity(hass,["person"],"person.esempio")};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
@@ -535,8 +535,8 @@ class JarvisPersonCard extends HTMLElement {
 }
 
 // ------------------------------------------------------------------ title
-class JarvisTitleCard extends HTMLElement {
-  static getConfigElement(){return document.createElement("jarvis-title-card-editor");}
+class HabixTitleCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("habix-title-card-editor");}
   static getStubConfig(){return{name:"Titolo",subtitle:"Sottotitolo"};}
   constructor(){ super(); this.attachShadow({mode:"open"}); }
   setConfig(config){
@@ -558,14 +558,15 @@ class JarvisTitleCard extends HTMLElement {
   }
 }
 
-try{ if(!customElements.get("jarvis-welcome-card")) customElements.define("jarvis-welcome-card",JarvisWelcomeCard); }catch(e){}
-try{ if(!customElements.get("jarvis-room-card")) customElements.define("jarvis-room-card",JarvisRoomCard); }catch(e){}
-try{ if(!customElements.get("jarvis-person-card")) customElements.define("jarvis-person-card",JarvisPersonCard); }catch(e){}
-try{ if(!customElements.get("jarvis-title-card")) customElements.define("jarvis-title-card",JarvisTitleCard); }catch(e){}
+function defineHabixCard(name,cls){try{if(!customElements.get(name))customElements.define(name,cls);}catch(e){}try{const legacy=name.replace(/^habix-/,"jarvis-");if(!customElements.get(legacy))customElements.define(legacy,class extends cls{});}catch(e){}}
+defineHabixCard("habix-welcome-card",HabixWelcomeCard);
+defineHabixCard("habix-room-card",HabixRoomCard);
+defineHabixCard("habix-person-card",HabixPersonCard);
+defineHabixCard("habix-title-card",HabixTitleCard);
 window.customCards = window.customCards || [];
 window.customCards.push(
-  {type:"jarvis-welcome-card", preview:true, name:"Jarvis Welcome", description:"Saluto, meteo e pulsanti di stato"},
-  {type:"jarvis-room-card", preview:true, name:"Jarvis Room", description:"Stanza con icona colorata, temperatura e sotto-entità"},
-  {type:"jarvis-person-card", preview:true, name:"Jarvis Person", description:"Persona con foto e presenza"},
-  {type:"jarvis-title-card", preview:true, name:"Jarvis Title", description:"Titolo di sezione"},
+  {type:"habix-welcome-card", preview:true, name:"Habix Welcome", description:"Saluto, meteo e pulsanti di stato"},
+  {type:"habix-room-card", preview:true, name:"Habix Room", description:"Stanza con icona colorata, temperatura e sotto-entità"},
+  {type:"habix-person-card", preview:true, name:"Habix Person", description:"Persona con foto e presenza"},
+  {type:"habix-title-card", preview:true, name:"Habix Title", description:"Titolo di sezione"},
 );

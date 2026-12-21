@@ -1,12 +1,12 @@
-class JarvisCollapsibleCard extends HTMLElement {
-  static getConfigElement(){return document.createElement("jarvis-collapsible-card-editor");}
+class HabixCollapsibleCard extends HTMLElement {
+  static getConfigElement(){return document.createElement("habix-collapsible-card-editor");}
   static getStubConfig(){return{title:"Sezione",icon:"mdi:folder",cards:[
     {type:"markdown",content:"**Contenuto**"}]};}
   setConfig(config){
     if(!config.title) throw new Error("title richiesto");
     this._config={expanded:false,desktop_expanded:true,breakpoint:900,...config};
     this._id=config.id||config.title;
-    const saved=localStorage.getItem("jarvis-collapsible:"+this._id);
+    const saved=localStorage.getItem("habix-collapsible:"+this._id)??localStorage.getItem("jarvis-collapsible:"+this._id);
     this._open=saved!==null?saved==="1":!!config.expanded;
     this._built=false;
     this._setupMediaQuery();
@@ -45,8 +45,8 @@ class JarvisCollapsibleCard extends HTMLElement {
   _toggle(){
     if(this._isDesktop()) return; // su PC non si collassa, stato mobile intatto
     this._open=!this._open;
-    localStorage.setItem("jarvis-collapsible:"+this._id,this._open?"1":"0");
-    if(this._open&&this._config.group) window.dispatchEvent(new CustomEvent("jarvis-collapsible-open",{detail:{group:this._config.group,id:this._id}}));
+    localStorage.setItem("habix-collapsible:"+this._id,this._open?"1":"0");
+    if(this._open&&this._config.group) window.dispatchEvent(new CustomEvent("habix-collapsible-open",{detail:{group:this._config.group,id:this._id}}));
     this._apply();
   }
   _apply(){
@@ -56,12 +56,12 @@ class JarvisCollapsibleCard extends HTMLElement {
     if(this._effectiveOpen()) this._buildCards();
   }
   connectedCallback(){
-    this._listener=(e)=>{ if(this._isDesktop()) return; if(this._config?.group&&e.detail.group===this._config.group&&e.detail.id!==this._id&&this._open){ this._open=false; localStorage.setItem("jarvis-collapsible:"+this._id,"0"); this._apply(); } };
-    window.addEventListener("jarvis-collapsible-open",this._listener);
+    this._listener=(e)=>{ if(this._isDesktop()) return; if(this._config?.group&&e.detail.group===this._config.group&&e.detail.id!==this._id&&this._open){ this._open=false; localStorage.setItem("habix-collapsible:"+this._id,"0"); this._apply(); } };
+    window.addEventListener("habix-collapsible-open",this._listener);
     if(this._config){ this._setupMediaQuery(); this._apply(); }
   }
   disconnectedCallback(){
-    window.removeEventListener("jarvis-collapsible-open",this._listener);
+    window.removeEventListener("habix-collapsible-open",this._listener);
     if(this._mql && this._mqlListener) this._mql.removeEventListener("change",this._mqlListener);
     this._mql=null; this._bp=null;
   }
@@ -84,6 +84,7 @@ class JarvisCollapsibleCard extends HTMLElement {
     this._apply(); this._updateSummary();
   }
 }
-try{ if(!customElements.get("jarvis-collapsible-card")) customElements.define("jarvis-collapsible-card",JarvisCollapsibleCard); }catch(e){}
+function defineHabixCard(name,cls){try{if(!customElements.get(name))customElements.define(name,cls);}catch(e){}try{const legacy=name.replace(/^habix-/,"jarvis-");if(!customElements.get(legacy))customElements.define(legacy,class extends cls{});}catch(e){}}
+defineHabixCard("habix-collapsible-card",HabixCollapsibleCard);
 window.customCards=window.customCards||[];
-window.customCards.push({type:"jarvis-collapsible-card",preview:true,name:"Jarvis Collapsible",description:"Sezione collassabile su mobile, sempre espansa su desktop"});
+window.customCards.push({type:"habix-collapsible-card",preview:true,name:"Habix Collapsible",description:"Sezione collassabile su mobile, sempre espansa su desktop"});

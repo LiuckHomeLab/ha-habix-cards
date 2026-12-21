@@ -11,22 +11,22 @@ const frontend = path.join(root, "custom_components/jarvis_cards/frontend");
 
 // Editor: HTMLElement finto, niente customElements -> solo logica pura.
 globalThis.HTMLElement = class {};
-eval(readFileSync(path.join(frontend, "jarvis-editors.js"), "utf8"));
-const E = globalThis.JarvisCardEditors;
+eval(readFileSync(path.join(frontend, "habix-editors.js"), "utf8"));
+const E = globalThis.HabixCardEditors;
 
 
 test("editor per tutti i 14 tipi di card", () => {
-  assert.equal(Object.keys(E.editors).length, 14);
+  assert.equal(Object.keys(E.editors).length, 28); // 14 Habix + 14 alias legacy
   for (const [tag, [schemaKey, cardType]] of Object.entries(E.editors)) {
     assert.ok(E.schemas[schemaKey], `${tag}: schema ${schemaKey} mancante`);
-    assert.ok(cardType.startsWith("custom:jarvis-"), tag);
+    assert.ok(cardType.startsWith("custom:habix-") || cardType.startsWith("custom:jarvis-"), tag);
     assert.ok(E.schemas[schemaKey].fields.length >= 1, tag);
   }
 });
 
 test("cleanConfig preserva chiavi complesse e rimuove vuoti/default", () => {
   const cleaned = E.cleanConfig("room", {
-    type: "custom:jarvis-room-card", name: "Cucina", color: "",
+    type: "custom:habix-room-card", name: "Cucina", color: "",
     sub_entities: [{ entity_id: "light.x" }],
     tap_action: { action: "navigate", navigation_path: "/x" },
   });
@@ -36,20 +36,20 @@ test("cleanConfig preserva chiavi complesse e rimuove vuoti/default", () => {
 });
 
 test("copia/incolla: roundtrip e rifiuto type diverso", () => {
-  const config = { type: "custom:jarvis-tabs-card", id: "t",
+  const config = { type: "custom:habix-tabs-card", id: "t",
     tabs: [{ label: "A", card: { type: "markdown", content: "x" } }] };
   const text = E.serializeConfig(config);
-  const ok = E.parsePastedConfig(text, "custom:jarvis-tabs-card");
+  const ok = E.parsePastedConfig(text, "custom:habix-tabs-card");
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.config, config);
-  const wrong = E.parsePastedConfig(text, "custom:jarvis-room-card");
+  const wrong = E.parsePastedConfig(text, "custom:habix-room-card");
   assert.equal(wrong.ok, false);
   assert.match(wrong.error, /altra card/);
   assert.equal(E.parsePastedConfig("non json", "custom:x").ok, false);
   assert.equal(E.parsePastedConfig("[1,2]", "custom:x").ok, false);
   // Senza type dichiarato: accettato (config parziale incollata a mano).
   assert.equal(E.parsePastedConfig('{"name":"Cucina"}',
-    "custom:jarvis-room-card").ok, true);
+    "custom:habix-room-card").ok, true);
 });
 
 test("undo/redo editor", () => {
@@ -67,3 +67,10 @@ test("undo/redo editor", () => {
   assert.equal(E.historyRedo(h, { name: "D" }), null);
 });
 
+
+test("incolla alias legacy jarvis normalizzato a habix", () => {
+  const legacy = E.serializeConfig({ type: "custom:jarvis-tabs-card", id: "t" });
+  const ok = E.parsePastedConfig(legacy, "custom:habix-tabs-card");
+  assert.equal(ok.ok, true);
+  assert.equal(ok.config.type, "custom:habix-tabs-card");
+});

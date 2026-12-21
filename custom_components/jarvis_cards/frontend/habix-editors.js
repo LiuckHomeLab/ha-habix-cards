@@ -1,4 +1,4 @@
-// Jarvis Cards — editor visivi (getConfigElement) per TUTTE le card.
+// Habix Cards — editor visivi (getConfigElement) per TUTTE le card.
 // Usano ha-form di Home Assistant quando disponibile (selettori entità/icona
 // nativi, anteprima Lovelace a lato dell'editor); in fallback campi semplici.
 // Le chiavi non gestite dall'editor (cards figlie, state_map, tap_action,
@@ -13,7 +13,7 @@ const jeEsc = s => String(s ?? "").replace(/[&<>"']/g,
 
 const JE_SCHEMAS = {
   alarm: {
-    cardType: "custom:jarvis-alarm-card",
+    cardType: "custom:habix-alarm-card",
     note: "Tocco corto sulla card = tastierino codice, pressione lunga = " +
       "dettaglio. La card resta invisibile a chi non può armare né " +
       "disarmare (permessi esposti dall'entità, verifica lato server): " +
@@ -35,7 +35,7 @@ const JE_SCHEMAS = {
     ],
   },
   light: {
-    cardType: "custom:jarvis-light-card",
+    cardType: "custom:habix-light-card",
     note: "La modale colori si apre con pressione lunga solo se la luce " +
       "prevede colori; senza colori la tile resta solo on/off.",
     fields: [
@@ -48,7 +48,7 @@ const JE_SCHEMAS = {
     ],
   },
   status: {
-    cardType: "custom:jarvis-status-card",
+    cardType: "custom:habix-status-card",
     note: "state_map, entities (stato aggregato) e tap_action si impostano " +
       "da YAML e vengono preservati. Nei testi funzionano i segnaposto " +
       "{state}, {value}, {unit}, {attribute:nome}, {last_changed}.",
@@ -83,7 +83,7 @@ const JE_SCHEMAS = {
     ],
   },
   grid: {
-    cardType: "custom:jarvis-grid-card",
+    cardType: "custom:habix-grid-card",
     note: "Le card figlie (cards) si aggiungono/modificano da YAML o " +
       "spostandole nell'editor Lovelace: qui regoli solo la griglia, le " +
       "figlie esistenti sono preservate. Aree nominate (areas) da YAML.",
@@ -117,7 +117,7 @@ const JE_SCHEMAS = {
     ],
   },
   collapsible: {
-    cardType: "custom:jarvis-collapsible-card",
+    cardType: "custom:habix-collapsible-card",
     note: "Le card figlie (cards) si gestiscono da YAML o spostandole " +
       "nell'editor Lovelace: qui regoli la sezione, le figlie sono preservate.",
     fields: [
@@ -148,7 +148,7 @@ const JE_SCHEMAS = {
     ],
   },
   welcome: {
-    cardType: "custom:jarvis-welcome-card",
+    cardType: "custom:habix-welcome-card",
     note: "I pulsanti di stato (buttons, con state_map/badge/tap_action) " +
       "si impostano da YAML e sono preservati; copia/incolla qui sopra " +
       "sposta l'intera configurazione, pulsanti inclusi.",
@@ -167,7 +167,7 @@ const JE_SCHEMAS = {
     ],
   },
   room: {
-    cardType: "custom:jarvis-room-card",
+    cardType: "custom:habix-room-card",
     note: "Sotto-entità (sub_entities) e tap_action si impostano da YAML " +
       "e sono preservati. Senza percorso di navigazione il tocco non naviga.",
     fields: [
@@ -184,7 +184,7 @@ const JE_SCHEMAS = {
     ],
   },
   person: {
-    cardType: "custom:jarvis-person-card",
+    cardType: "custom:habix-person-card",
     note: "Tocco = dettaglio entità. La foto viene dall'entità persona.",
     fields: [
       { name: "entity", label: "Persona", required: true,
@@ -195,7 +195,7 @@ const JE_SCHEMAS = {
     ],
   },
   title: {
-    cardType: "custom:jarvis-title-card",
+    cardType: "custom:habix-title-card",
     note: "Titolo di sezione trasparente.",
     fields: [
       { name: "name", label: "Titolo", required: true, selector: { text: {} } },
@@ -203,7 +203,7 @@ const JE_SCHEMAS = {
     ],
   },
   camera: {
-    cardType: "custom:jarvis-camera-card",
+    cardType: "custom:habix-camera-card",
     note: "Snapshot statico, tocco = live a schermo intero. I chip batteria/movimento/" +
       "rilevamento compaiono solo se configuri le entità. tap_action da " +
       "YAML, preservato.",
@@ -226,7 +226,7 @@ const JE_SCHEMAS = {
     ],
   },
   preset: {
-    cardType: "custom:jarvis-preset-chips",
+    cardType: "custom:habix-preset-chips",
     note: "Le opzioni personalizzate (options con value/label/icon/danger) " +
       "si impostano da YAML e sono preservate; senza, usa le opzioni " +
       "dell'entità con icone italiane di default.",
@@ -246,7 +246,7 @@ const JE_SCHEMAS = {
     ],
   },
   chips: {
-    cardType: "custom:jarvis-chips-card",
+    cardType: "custom:habix-chips-card",
     note: "L'elenco chip (chips, con state_map/tap_action per chip) si " +
       "imposta da YAML ed è preservato; qui regoli l'allineamento. " +
       "Copia/incolla sposta l'intera configurazione, chip incluse.",
@@ -259,7 +259,7 @@ const JE_SCHEMAS = {
     ],
   },
   tabs: {
-    cardType: "custom:jarvis-tabs-card",
+    cardType: "custom:habix-tabs-card",
     note: "Le tab e le loro card (tabs) si impostano da YAML e sono " +
       "preservate; qui regoli id e tab iniziale. La tab attiva è " +
       "ricordata per dispositivo.",
@@ -317,9 +317,17 @@ function jeParsePastedConfig(text, expectedType) {
   catch (e) { return { ok: false, error: "Testo incollato non è JSON valido." }; }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
     return { ok: false, error: "La configurazione deve essere un oggetto JSON." };
-  if (parsed.type && expectedType && parsed.type !== expectedType)
-    return { ok: false,
-      error: `Configurazione di un'altra card (${parsed.type}): non applicata.` };
+  if (parsed.type && expectedType && parsed.type !== expectedType) {
+    // Alias legacy Jarvis <-> Habix della stessa card: accettato e
+    // normalizzato al type atteso (migrazione senza perdere config).
+    const legacy = expectedType.replace("custom:habix-", "custom:jarvis-");
+    const modern = expectedType.replace("custom:jarvis-", "custom:habix-");
+    if (parsed.type === legacy || parsed.type === modern)
+      parsed = { ...parsed, type: expectedType };
+    else
+      return { ok: false,
+        error: `Configurazione di un'altra card (${parsed.type}): non applicata.` };
+  }
   return { ok: true, config: parsed };
 }
 const jeSameConfig = (a, b) =>
@@ -348,7 +356,7 @@ function jeHistoryRedo(history, current) {
   return next;
 }
 
-class JarvisCardEditor extends JEBase {
+class HabixCardEditor extends JEBase {
   constructor() {
     super();
     if (this.attachShadow) this.attachShadow({ mode: "open" });
@@ -568,27 +576,31 @@ class JarvisCardEditor extends JEBase {
   }
 }
 
-// Un editor per ogni tipo di card Jarvis (14): alarm e alarm-detail
+// Un editor per ogni tipo di card Habix (14): alarm e alarm-detail
 // condividono lo schema (stessi campi), il type incollato resta validato
 // contro la card in modifica tramite _expectedType.
 const JE_EDITORS = {
-  "jarvis-collapsible-card-editor": ["collapsible", "custom:jarvis-collapsible-card"],
-  "jarvis-welcome-card-editor": ["welcome", "custom:jarvis-welcome-card"],
-  "jarvis-room-card-editor": ["room", "custom:jarvis-room-card"],
-  "jarvis-person-card-editor": ["person", "custom:jarvis-person-card"],
-  "jarvis-title-card-editor": ["title", "custom:jarvis-title-card"],
-  "jarvis-camera-card-editor": ["camera", "custom:jarvis-camera-card"],
-  "jarvis-preset-chips-editor": ["preset", "custom:jarvis-preset-chips"],
-  "jarvis-status-card-editor": ["status", "custom:jarvis-status-card"],
-  "jarvis-chips-card-editor": ["chips", "custom:jarvis-chips-card"],
-  "jarvis-tabs-card-editor": ["tabs", "custom:jarvis-tabs-card"],
-  "jarvis-grid-card-editor": ["grid", "custom:jarvis-grid-card"],
-  "jarvis-light-card-editor": ["light", "custom:jarvis-light-card"],
-  "jarvis-alarm-card-editor": ["alarm", "custom:jarvis-alarm-card"],
-  "jarvis-alarm-detail-card-editor": ["alarm", "custom:jarvis-alarm-detail-card"],
+  "habix-collapsible-card-editor": ["collapsible", "custom:habix-collapsible-card"],
+  "habix-welcome-card-editor": ["welcome", "custom:habix-welcome-card"],
+  "habix-room-card-editor": ["room", "custom:habix-room-card"],
+  "habix-person-card-editor": ["person", "custom:habix-person-card"],
+  "habix-title-card-editor": ["title", "custom:habix-title-card"],
+  "habix-camera-card-editor": ["camera", "custom:habix-camera-card"],
+  "habix-preset-chips-editor": ["preset", "custom:habix-preset-chips"],
+  "habix-status-card-editor": ["status", "custom:habix-status-card"],
+  "habix-chips-card-editor": ["chips", "custom:habix-chips-card"],
+  "habix-tabs-card-editor": ["tabs", "custom:habix-tabs-card"],
+  "habix-grid-card-editor": ["grid", "custom:habix-grid-card"],
+  "habix-light-card-editor": ["light", "custom:habix-light-card"],
+  "habix-alarm-card-editor": ["alarm", "custom:habix-alarm-card"],
+  "habix-alarm-detail-card-editor": ["alarm", "custom:habix-alarm-detail-card"],
 };
+for (const [tag, [schemaKey, cardType]] of Object.entries({ ...JE_EDITORS })) {
+  JE_EDITORS[tag.replace(/^habix-/, "jarvis-")] =
+    [schemaKey, cardType.replace("custom:habix-", "custom:jarvis-")];
+}
 for (const [tag, [schemaKey, cardType]] of Object.entries(JE_EDITORS)) {
-  class Editor extends JarvisCardEditor {
+  class Editor extends HabixCardEditor {
     constructor() {
       super();
       this._schemaKey = schemaKey;
@@ -602,7 +614,7 @@ for (const [tag, [schemaKey, cardType]] of Object.entries(JE_EDITORS)) {
 }
 
 // Esposto per i test fuori da HA (pulizia config, copia/incolla, undo).
-globalThis.JarvisCardEditors = {
+globalThis.HabixCardEditors = globalThis.JarvisCardEditors = {
   schemas: JE_SCHEMAS, editors: JE_EDITORS, cleanConfig: jeCleanConfig,
   editorData: jeEditorData, serializeConfig: jeSerializeConfig,
   parsePastedConfig: jeParsePastedConfig, sameConfig: jeSameConfig,
