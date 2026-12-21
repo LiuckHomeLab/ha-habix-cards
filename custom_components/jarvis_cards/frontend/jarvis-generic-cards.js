@@ -45,11 +45,106 @@ function jgAgo(iso){
 class JarvisCameraCard extends HTMLElement{
  static getConfigElement(){return document.createElement("jarvis-camera-card-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["camera"],"camera.esempio")};}
- constructor(){super();this.attachShadow({mode:"open"});this._live=false;}
+ constructor(){super();this.attachShadow({mode:"open"});this._live=false;this._fs=null;}
  setConfig(config){if(!config.entity&&!config.snapshot_entity)throw new Error("entity richiesto");this._config=config;this._sig=null;this._render();}
  set hass(hass){this._hass=hass;this._render();}
  getCardSize(){return 4;}
  getGridOptions(){return{columns:6,min_columns:4,rows:"auto"};}
+
+ disconnectedCallback(){this._closeFullscreen(true);}
+ _fsShowControls(){
+  if(!this._fs)return;
+  this._fs.querySelectorAll(".jcf-ctrl").forEach(e=>e.classList.remove("jcf-hide"));
+  clearTimeout(this._fsTimer);
+  this._fsTimer=setTimeout(()=>this._fs?.querySelectorAll(".jcf-ctrl")
+   .forEach(e=>e.classList.add("jcf-hide")),3000);
+ }
+ _closeFullscreen(fromHistory=false){
+  const fs=this._fs;if(!fs)return;
+  this._fs=null;clearTimeout(this._fsTimer);clearInterval(this._fsPoll);
+  document.removeEventListener("keydown",this._fsKey,true);
+  document.removeEventListener("fullscreenchange",this._fsChange);
+  window.removeEventListener("popstate",this._fsPop);
+  fs.remove();document.body.style.overflow=this._fsOverflow||"";
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(this._fsPushed&&!fromHistory)history.back();
+  this._fsPushed=false;
+ }
+ _openFullscreen(name,pic,live){
+  this._closeFullscreen(true);
+  const fs=document.createElement("div");fs.className="jarvis-camera-fullscreen";
+  const time=new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+  fs.innerHTML=`<style>
+   .jarvis-camera-fullscreen{position:fixed;inset:0;width:100dvw;height:100dvh;background:#000;z-index:9999;
+    display:grid;place-items:center;overflow:hidden;color:#fff;font-family:system-ui,sans-serif}
+   .jarvis-camera-fullscreen img,.jarvis-camera-fullscreen ha-camera-stream{position:absolute;inset:0;width:100%;height:100%;
+    object-fit:contain;display:block}
+   .jarvis-camera-fullscreen .jcf-live{position:absolute;top:max(18px,env(safe-area-inset-top));left:18px;z-index:3;
+    background:#c81e1e;border-radius:99px;padding:6px 14px;font-weight:800;font-size:13px;letter-spacing:.05em}
+   .jarvis-camera-fullscreen .jcf-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:3;
+    width:52px;height:52px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:24px;cursor:pointer}
+   .jarvis-camera-fullscreen .jcf-name{position:absolute;left:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:3;
+    font-weight:700;font-size:20px;text-shadow:0 1px 6px #000}
+   .jarvis-camera-fullscreen .jcf-name small{display:block;font-size:13px;font-weight:500;margin-top:3px}
+   .jarvis-camera-fullscreen .jcf-msg{position:absolute;z-index:4;background:rgba(0,0,0,.72);border-radius:99px;
+    padding:10px 18px;font-weight:700}
+   .jarvis-camera-fullscreen .jcf-ctrl{transition:opacity .3s}
+   .jarvis-camera-fullscreen .jcf-hide{opacity:0;pointer-events:none}
+  </style>
+  ${pic?`<img src="${jgEsc(pic)}" alt="">`:""}<ha-camera-stream></ha-camera-stream>
+  <span class="jcf-live jcf-ctrl">Avvio live…</span>
+  <button class="jcf-close jcf-ctrl" aria-label="Chiudi">✕</button>
+  <span class="jcf-name jcf-ctrl">${jgEsc(name)}<small>${time}</small></span>`;
+  document.body.appendChild(fs);this._fs=fs;
+  this._fsOverflow=document.body.style.overflow;document.body.style.overflow="hidden";
+  const stream=fs.querySelector("ha-camera-stream");
+  stream.hass=this._hass;stream.stateObj=live;
+  const badge=fs.querySelector(".jcf-live");
+  const started=Date.now();
+  this._fsPoll=setInterval(()=>{
+   const video=stream.shadowRoot?.querySelector("video");
+   if(video&&video.readyState>=2){badge.textContent="● LIVE";clearInterval(this._fsPoll);}
+   else if(!video&&Date.now()-started>3000){badge.textContent="● LIVE";clearInterval(this._fsPoll);}
+   else if(Date.now()-started>20000){
+    clearInterval(this._fsPoll);
+    const msg=document.createElement("div");msg.className="jcf-msg";
+    msg.textContent="Live non disponibile";fs.appendChild(msg);
+    setTimeout(()=>this._closeFullscreen(),2000);
+   }
+  },250);
+  stream.addEventListener("error",()=>{
+   const msg=document.createElement("div");msg.className="jcf-msg";
+   msg.textContent="Live non disponibile";fs.appendChild(msg);
+   setTimeout(()=>this._closeFullscreen(),2000);
+  },true);
+  fs.querySelector(".jcf-close").addEventListener("click",e=>{
+   e.stopPropagation();this._closeFullscreen();});
+  fs.addEventListener("click",()=>{
+   const hidden=fs.querySelector(".jcf-ctrl")?.classList.contains("jcf-hide");
+   if(hidden)this._fsShowControls();
+   else{clearTimeout(this._fsTimer);fs.querySelectorAll(".jcf-ctrl")
+    .forEach(e=>e.classList.add("jcf-hide"));}
+  });
+  let y0=null;
+  fs.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;},{passive:true});
+  fs.addEventListener("touchend",e=>{
+   if(y0!==null&&e.changedTouches[0].clientY-y0>80)this._closeFullscreen();y0=null;
+  },{passive:true});
+  this._fsKey=e=>{if(e.key==="Escape"){e.stopPropagation();this._closeFullscreen();}};
+  document.addEventListener("keydown",this._fsKey,true);
+  this._fsPop=()=>this._closeFullscreen(true);
+  window.addEventListener("popstate",this._fsPop);
+  try{history.pushState({jarvisCameraFullscreen:true},"",location.href);this._fsPushed=true;}
+  catch(e){this._fsPushed=false;}
+  this._fsNative=false;
+  this._fsChange=()=>{
+   if(document.fullscreenElement===fs)this._fsNative=true;
+   else if(this._fsNative&&this._fs===fs)this._closeFullscreen();
+  };
+  document.addEventListener("fullscreenchange",this._fsChange);
+  fs.requestFullscreen?.({navigationUI:"hide"}).catch(()=>{});
+  this._fsShowControls();
+ }
  _chipBattery(){
   const id=this._config.battery_entity;if(!id)return"";
   const s=this._hass?.states[id];
@@ -92,6 +187,9 @@ class JarvisCameraCard extends HTMLElement{
  }
  _render(){
   if(!this._config)return;const c=this._config;
+  const fsStream=this._fs?.querySelector("ha-camera-stream");
+  if(fsStream&&this._hass){fsStream.hass=this._hass;
+   fsStream.stateObj=this._hass.states[c.entity||c.snapshot_entity];}
   const voltId=c.battery_voltage_entity||(c.battery_entity?.startsWith("binary_sensor.")&&c.battery_entity.endsWith("_battery")
    ?"sensor."+c.battery_entity.slice("binary_sensor.".length)+"_voltage":null);
   const snapAge=c.snapshot_entity||c.entity;
@@ -101,7 +199,7 @@ class JarvisCameraCard extends HTMLElement{
    jgAgo(this._hass?.states[c.motion_entity]?.last_changed)]);
   if(sig===this._sig){
    // Live attivo: aggiorna solo lo stream, senza toccare il DOM.
-   const stream=this.shadowRoot.querySelector("ha-camera-stream");
+   const stream=this._fs?.querySelector("ha-camera-stream")||this.shadowRoot.querySelector("ha-camera-stream");
    const live=this._hass?.states[c.entity||c.snapshot_entity];
    if(stream&&live){stream.hass=this._hass;stream.stateObj=live;}
    return;
@@ -134,7 +232,7 @@ class JarvisCameraCard extends HTMLElement{
    .chip.warn{color:#ffb340}.chip.bad{color:#ff6b5e}
    button.chip{cursor:pointer}button.chip.on{color:#7ee2a0;border-color:rgba(126,226,160,.4)}
   </style><ha-card>
-   <div class="cam" id="cam" title="${this._live?"Tocca per snapshot":"Tocca per live"}">
+   <div class="cam" id="cam" title="${this._live?"Tocca per snapshot":"Tocca per live a schermo intero"}">
     ${this._live&&!offline?`<ha-camera-stream></ha-camera-stream><span class="live"><i></i>LIVE</span>`
       :pic&&!offline?`<img src="${jgEsc(pic)}" alt="">`:`<span class="off-ico"><ha-icon icon="mdi:cctv-off"></ha-icon></span>`}
     ${this._live?"":`<span class="when">${offline?"Offline":jgEsc(when)}</span>`}
@@ -144,12 +242,14 @@ class JarvisCameraCard extends HTMLElement{
    ${chips?`<div class="chips">${chips}</div>`:""}
   </ha-card>`;
   if(this._live&&live){
-   const stream=this.shadowRoot.querySelector("ha-camera-stream");
+   const stream=this._fs?.querySelector("ha-camera-stream")||this.shadowRoot.querySelector("ha-camera-stream");
    if(stream){stream.hass=this._hass;stream.stateObj=live;}
   }
   this.shadowRoot.querySelector("#cam")?.addEventListener("click",()=>{
    if(c.tap_action){jgAction(this,this._hass,c.tap_action,liveId);return;}
-   if(offline)return;this._live=!this._live;this._render();
+   if(offline)return;
+   if(c.fullscreen!==false){this._openFullscreen(name,pic,live);return;}
+   this._live=!this._live;this._render();
   });
   this.shadowRoot.querySelector("#detect")?.addEventListener("click",e=>{
    e.stopPropagation();

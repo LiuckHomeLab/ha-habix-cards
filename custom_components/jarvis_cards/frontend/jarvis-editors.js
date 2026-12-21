@@ -204,7 +204,7 @@ const JE_SCHEMAS = {
   },
   camera: {
     cardType: "custom:jarvis-camera-card",
-    note: "Snapshot statico, tocco = live. I chip batteria/movimento/" +
+    note: "Snapshot statico, tocco = live a schermo intero. I chip batteria/movimento/" +
       "rilevamento compaiono solo se configuri le entità. tap_action da " +
       "YAML, preservato.",
     fields: [
@@ -213,6 +213,8 @@ const JE_SCHEMAS = {
       { name: "snapshot_entity", label: "Telecamera snapshot (vuoto = live)",
         selector: { entity: { domain: "camera" } } },
       { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
+      { name: "fullscreen", label: "Live a schermo intero al tocco",
+        default: true, selector: { boolean: {} } },
       { name: "battery_entity", label: "Chip batteria (% , binario o tensione)",
         selector: { entity: {} } },
       { name: "battery_voltage_entity", label: "Sensore tensione batteria (volt)",

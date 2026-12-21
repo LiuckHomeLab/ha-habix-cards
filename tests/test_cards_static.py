@@ -58,6 +58,15 @@ class CardsStaticTest(unittest.TestCase):
         self.assertIn("new ResizeObserver", generic)
         self.assertIn('name: "container_breakpoints"', editors)
 
+    def test_camera_fullscreen(self):
+        files = _all_js()
+        generic = files["jarvis-generic-cards.js"]
+        editors = files["jarvis-editors.js"]
+        self.assertIn("jarvis-camera-fullscreen", generic)
+        self.assertIn("requestFullscreen", generic)
+        self.assertIn("c.fullscreen!==false", generic)
+        self.assertIn('name: "fullscreen"', editors)
+
     def test_no_personal_defaults(self):
         joined = "\n".join(_all_js().values())
         # Nessun servizio di notifica personale di default nelle card.
