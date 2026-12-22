@@ -315,13 +315,13 @@ class HabixWelcomeCard extends HTMLElement {
       .hi{font-size:clamp(18px,7.2cqw,28px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .weather{color:var(--secondary-text-color,#9aa3b2);margin:8px 0 18px}
       .scene-label{font-size:15px;font-weight:700;margin-bottom:10px}
-      .scenes{display:grid;grid-template-columns:repeat(var(--cols,3),1fr);gap:12px;align-items:start}
+      .scenes{display:grid;grid-template-columns:repeat(var(--cols,3),1fr);gap:8px;align-items:start}
       .scene{border:0;cursor:pointer;background:transparent;color:var(--primary-text-color);
         padding:0;text-align:center;font:inherit;font-size:12px;font-weight:600;min-width:0;
         align-self:start;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
-      .scene .ic{position:relative;width:56px;height:56px;flex:0 0 56px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
+      .scene .ic{position:relative;width:min(56px,13cqw);height:min(56px,13cqw);flex:0 0 auto;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
         background:var(--fg);color:#fff}
-      .scene .ic ha-icon{--mdc-icon-size:28px}
+      .scene .ic ha-icon{--mdc-icon-size:min(28px,6.5cqw)}
       .scene .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ffc107;color:#1c1c1e;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
       .scene .nm{display:block;min-height:2.5em;line-height:1.25;white-space:normal;overflow-wrap:break-word}
       .scene.pending .ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;
@@ -335,7 +335,7 @@ class HabixWelcomeCard extends HTMLElement {
       </div>
       <div class="hi">${this._greeting()}</div>
       <div class="weather">${jcEsc(this._weather())}</div>
-      ${collapsed ? "" : `<div class="scene-label">Scene</div><div class="scenes" style="--cols:${Math.min((c.buttons||[]).length||3,4)}">${(c.buttons || []).map((b, i) => this._button(b, i)).join("")}</div>`}
+      ${collapsed ? "" : `<div class="scene-label">Scene</div><div class="scenes" style="--cols:${Math.min((c.buttons||[]).length||3,5)}">${(c.buttons || []).map((b, i) => this._button(b, i)).join("")}</div>`}
     </div></ha-card>`;
     this.shadowRoot.querySelector("#chev")?.addEventListener("click", () =>
       this._hass?.callService("input_boolean", "toggle", {entity_id: c.collapse_entity}));
