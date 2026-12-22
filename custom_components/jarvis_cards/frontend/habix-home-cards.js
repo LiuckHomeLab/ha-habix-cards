@@ -51,10 +51,10 @@ function jcEntitySig(hass, id){
 }
 const JC_BASE = `
   :host{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
-  ha-card{background:var(--ha-card-background,var(--card-background-color,#1c1f27));border-radius:24px;
-    box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#e8eaf0);height:100%;
+  ha-card{background:var(--ha-card-background,var(--card-background-color,#1b1c1e));border-radius:18px;
+    box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#f5f5f5);height:100%;
     width:100%;min-width:0;max-width:100%;box-sizing:border-box}
-  .muted{color:var(--secondary-text-color,#9aa3b2)}
+  .muted{color:var(--secondary-text-color,#a8adb3)}
 `;
 
 
@@ -117,39 +117,39 @@ function jcWxCompass(deg){
 const JC_WX_CSS = `
   .wx-back{position:fixed;inset:0;z-index:999;background:rgba(5,7,10,.62);backdrop-filter:blur(3px);
     display:grid;place-items:center;padding:22px;box-sizing:border-box}
-  .wx-dialog{width:min(580px,100%);max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,#20242f,#191d26);
-    border:1px solid rgba(255,255,255,.06);border-radius:28px;box-shadow:0 30px 80px rgba(0,0,0,.65);
-    color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-  .wx-hero{padding:22px 24px 18px;background:radial-gradient(420px 220px at 85% -40px,rgba(255,193,7,.22),transparent 60%),radial-gradient(420px 260px at 0% 0%,rgba(66,165,245,.18),transparent 60%)}
+  .wx-dialog{width:min(580px,100%);max-height:92vh;overflow-y:auto;background:#1b1c1e;
+    border:1px solid rgba(255,255,255,.09);border-radius:28px;box-shadow:0 30px 80px rgba(0,0,0,.65);
+    color:#f5f5f5;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wx-hero{padding:22px 24px 18px}
   .wx-top{display:flex;align-items:flex-start;justify-content:space-between}
-  .wx-place{color:#9aa3b2;font-size:13px}.wx-place b{display:block;color:#fff;font-size:20px;margin-top:1px}
-  .wx-close{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.07);color:#c9cfdb;font-size:18px;cursor:pointer}
+  .wx-place{color:#a8adb3;font-size:13px}.wx-place b{display:block;color:#f5f5f5;font-size:20px;margin-top:1px}
+  .wx-close{width:36px;height:36px;border-radius:50%;border:0;background:#232527;color:#a8adb3;font-size:18px;cursor:pointer}
   .wx-now{display:flex;align-items:center;gap:18px;margin-top:14px}
   .wx-temp{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.02em}
   .wx-cond{font-size:17px;font-weight:700;margin-top:4px}
-  .wx-sub{color:#9aa3b2;font-size:13.5px;margin-top:3px}
+  .wx-sub{color:#a8adb3;font-size:13.5px;margin-top:3px}
   .wx-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 24px 18px}
-  .wx-chip{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.05);border-radius:18px;padding:12px 14px}
-  .wx-chip .lab{color:#9aa3b2;font-size:12px}
-  .wx-chip .val{font-size:19px;font-weight:800;margin-top:4px}.wx-chip .val small{font-size:12.5px;color:#9aa3b2;font-weight:600}
+  .wx-chip{background:#232527;border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:12px 14px}
+  .wx-chip .lab{color:#a8adb3;font-size:12px}
+  .wx-chip .val{font-size:19px;font-weight:800;margin-top:4px}.wx-chip .val small{font-size:12.5px;color:#a8adb3;font-weight:600}
   .wx-section{padding:4px 24px 18px}
-  .wx-section h2{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:#9aa3b2;margin:10px 0 12px}
+  .wx-section h2{font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:#a8adb3;margin:10px 0 12px}
   .wx-hours{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.wx-hours::-webkit-scrollbar{display:none}
-  .wx-hour{flex:0 0 64px;text-align:center;background:rgba(255,255,255,.04);border-radius:16px;padding:10px 4px 8px;box-sizing:border-box}
-  .wx-hour.now-h{background:rgba(66,165,245,.16);outline:1px solid rgba(66,165,245,.35)}
-  .wx-hour .h{font-size:12px;color:#9aa3b2;font-weight:700}
-  .wx-hour .t{font-weight:800}.wx-hour .p{font-size:11px;color:#64b5f6;margin-top:3px;min-height:14px}
+  .wx-hour{flex:0 0 64px;text-align:center;background:#232527;border-radius:16px;padding:10px 4px 8px;box-sizing:border-box}
+  .wx-hour.now-h{background:rgba(111,168,187,.16);outline:1px solid rgba(111,168,187,.45)}
+  .wx-hour .h{font-size:12px;color:#a8adb3;font-weight:700}
+  .wx-hour .t{font-weight:800}.wx-hour .p{font-size:11px;color:#6fa8bb;margin-top:3px;min-height:14px}
   .wx-bar{height:34px;display:flex;align-items:flex-end;justify-content:center;margin-top:6px}
-  .wx-bar i{display:block;width:6px;border-radius:99px;background:linear-gradient(180deg,#ffc107,#ff8f00)}
-  .wx-day{display:grid;grid-template-columns:52px 34px 1fr 150px;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid rgba(255,255,255,.055)}
+  .wx-bar i{display:block;width:6px;border-radius:99px;background:#fbbf24}
+  .wx-day{display:grid;grid-template-columns:52px 34px 1fr 150px;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid rgba(255,255,255,.09)}
   .wx-day:first-child{border-top:0}.wx-day .d{font-weight:700;text-transform:capitalize}
-  .wx-day .d small{display:block;color:#9aa3b2;font-weight:600;font-size:11.5px}
-  .wx-day .prec{color:#64b5f6;font-size:12px;font-weight:700}
+  .wx-day .d small{display:block;color:#a8adb3;font-weight:600;font-size:11.5px}
+  .wx-day .prec{color:#6fa8bb;font-size:12px;font-weight:700}
   .wx-range{display:flex;align-items:center;gap:9px;justify-content:flex-end;font-weight:700}
-  .wx-range .lo{color:#9aa3b2}.wx-track{width:74px;height:6px;border-radius:99px;background:rgba(255,255,255,.09);position:relative;flex:none}
-  .wx-track i{position:absolute;top:0;height:6px;border-radius:99px;background:linear-gradient(90deg,#42a5f5,#ffc107,#ff7043)}
-  .wx-foot{padding:0 24px 20px;color:#6f7787;font-size:12px;display:flex;justify-content:space-between;gap:12px}
-  .wx-loading{padding:0 24px 22px;color:#9aa3b2;font-size:14px}
+  .wx-range .lo{color:#a8adb3}.wx-track{width:74px;height:6px;border-radius:99px;background:rgba(255,255,255,.09);position:relative;flex:none}
+  .wx-track i{position:absolute;top:0;height:6px;border-radius:99px;background:linear-gradient(90deg,#6fa8bb,#fbbf24,#ff7043)}
+  .wx-foot{padding:0 24px 20px;color:#7d838a;font-size:12px;display:flex;justify-content:space-between;gap:12px}
+  .wx-loading{padding:0 24px 22px;color:#a8adb3;font-size:14px}
   @media(max-width:560px){.wx-back{padding:0;place-items:end center}.wx-dialog{border-radius:28px 28px 0 0;width:100%;max-height:94vh}
     .wx-temp{font-size:54px}.wx-day{grid-template-columns:46px 30px 1fr 132px}.wx-track{width:52px}}
 `;
@@ -319,16 +319,16 @@ class HabixWelcomeCard extends HTMLElement {
       .wrap{padding:18px}
       .top{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin-bottom:14px}
       .chev{width:36px;height:36px;border-radius:50%;cursor:pointer;color:var(--secondary-text-color);
-        transition:.25s;background:var(--secondary-background-color,#262a35);border:0;padding:0;display:grid;place-items:center}
+        transition:.25s;background:var(--secondary-background-color,#232527);border:0;padding:0;display:grid;place-items:center}
       .chev ha-icon{--mdc-icon-size:20px}
       .chev.closed{transform:rotate(-90deg)}
       .date{justify-self:center;display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;
-        background:var(--secondary-background-color,#262a35);border-radius:999px;padding:6px 14px;
-        font-size:13px;font-weight:600;color:var(--primary-text-color,#e8eaf0)}
-      .date ha-icon{--mdc-icon-size:18px;color:#ffc107}
+        background:var(--secondary-background-color,#232527);border-radius:999px;padding:6px 14px;
+        font-size:13px;font-weight:600;color:var(--primary-text-color,#f5f5f5)}
+      .date ha-icon{--mdc-icon-size:18px;color:#6fa8bb}
       :host{container-type:inline-size}
       .hi{font-size:clamp(18px,7.2cqw,28px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .weather{color:var(--secondary-text-color,#9aa3b2);margin:8px 0 18px}
+      .weather{color:var(--secondary-text-color,#a8adb3);margin:8px 0 18px}
       .scene-label{font-size:15px;font-weight:700;margin-bottom:10px}
       .scenes{display:grid;grid-template-columns:repeat(var(--cols,3),1fr);gap:8px;align-items:start}
       .scene{border:0;cursor:pointer;background:transparent;color:var(--primary-text-color);
@@ -337,7 +337,7 @@ class HabixWelcomeCard extends HTMLElement {
       .scene .ic{position:relative;width:min(56px,13cqw);height:min(56px,13cqw);flex:0 0 auto;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
         background:var(--fg);color:#fff}
       .scene .ic ha-icon{--mdc-icon-size:min(28px,6.5cqw)}
-      .scene .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ffc107;color:#1c1c1e;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
+      .scene .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#fbbf24;color:#111;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
       .scene .nm{display:block;min-height:2.5em;line-height:1.25;white-space:normal;overflow-wrap:break-word}
       .scene.pending .ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;
         border:3px solid rgba(255,255,255,.18);border-top-color:#fff;animation:jc-spin .8s linear infinite}
@@ -515,10 +515,10 @@ class HabixRoomCard extends HTMLElement {
       .big ha-icon{position:absolute;left:50%;top:50%;--mdc-icon-size:45cqw;transform:translate(-50%,-50%)}
       .subs{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:2}
       .sub{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;
-        background:var(--secondary-background-color,#2c303c);color:var(--secondary-text-color,#9aa3b2);padding:0}
+        background:var(--secondary-background-color,#232527);color:var(--secondary-text-color,#a8adb3);padding:0}
       .sub ha-icon{--mdc-icon-size:17px}
       .sub.on{background:rgba(var(--rgb),.22);color:var(--fg)}
-      .sub.pressing{outline:3px solid #ff9500;outline-offset:2px;transform:scale(.94)}
+      .sub.pressing{outline:3px solid #fbbf24;outline-offset:2px;transform:scale(.94)}
       .sub{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
     </style>
     <ha-card><div class="room">
@@ -594,16 +594,16 @@ class HabixPersonCard extends HTMLElement {
       @container (max-width:230px){ .surname{display:block} }
       .person{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;position:relative}
       .avatar{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
-        background:var(--secondary-background-color,#39404f);font-weight:700;overflow:hidden}
+        background:var(--secondary-background-color,#232527);font-weight:700;overflow:hidden}
       .avatar img{width:100%;height:100%;object-fit:cover}
       .badge{position:absolute;left:44px;top:8px;width:20px;height:20px;border-radius:50%;
-        border:2px solid var(--card-background-color,#1c1f27);box-sizing:border-box;
-        display:flex;align-items:center;justify-content:center;color:#111318;line-height:0;
-        background:${home ? "#42a5f5" : "#66bb6a"}}
+        border:2px solid var(--card-background-color,#1b1c1e);box-sizing:border-box;
+        display:flex;align-items:center;justify-content:center;color:#111;line-height:0;
+        background:${home ? "#6fa8bb" : "#34d399"}}
       .badge ha-icon{--mdc-icon-size:11px;display:flex;align-items:center;justify-content:center;
         width:11px;height:11px;line-height:0;flex:none}
       b{display:block;font-size:16px}
-      small{color:var(--secondary-text-color,#9aa3b2);display:block;font-size:13px}
+      small{color:var(--secondary-text-color,#a8adb3);display:block;font-size:13px}
     </style>
     <ha-card><div class="person">
       <div class="avatar">${pic ? `<img src="${jcEsc(pic)}" alt="">` : jcEsc(initials)}</div>
@@ -631,8 +631,8 @@ class HabixTitleCard extends HTMLElement {
     const c = this._config;
     this.shadowRoot.innerHTML = `<style>
       .t{margin:18px 0 10px 5px;padding:0;background:transparent}
-      b{display:block;font-size:22px;font-weight:800;color:#fff}
-      small{display:block;font-size:1rem;font-weight:700;opacity:.4;color:var(--primary-text-color,#e8eaf0)}
+      b{display:block;font-size:22px;font-weight:800;color:#f5f5f5}
+      small{display:block;font-size:1rem;font-weight:700;opacity:.4;color:var(--primary-text-color,#f5f5f5)}
     </style>
     <div class="t"><b>${jcEsc(c.name || c.title)}</b>${c.subtitle || c.label ? `<small>${jcEsc(c.subtitle || c.label)}</small>` : ""}</div>`;
   }

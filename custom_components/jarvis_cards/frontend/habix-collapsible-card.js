@@ -68,10 +68,10 @@ class HabixCollapsibleCard extends HTMLElement {
   _renderShell(){
     if(!this._config) return;
     this.innerHTML=`<style>
-      .sec{background:var(--ha-card-background,var(--card-background-color,#1c1c1e));border:1px solid var(--divider-color,#2c2c2e);border-radius:24px;overflow:hidden}
+      .sec{background:var(--ha-card-background,var(--card-background-color,#1b1c1e));border:1px solid var(--divider-color,rgba(255,255,255,.09));border-radius:18px;overflow:hidden}
       .head{display:flex;align-items:center;gap:12px;padding:16px;cursor:pointer;user-select:none}
-      .ico{width:40px;height:40px;border-radius:50%;background:var(--secondary-background-color,#2a2a2c);display:grid;place-items:center;flex:none}
-      .t{flex:1;min-width:0}.t b{display:block;font-size:16px}.summary{color:var(--secondary-text-color,#9a9a9e);font-size:13px}
+      .ico{width:40px;height:40px;border-radius:50%;background:var(--secondary-background-color,#232527);display:grid;place-items:center;flex:none}
+      .t{flex:1;min-width:0}.t b{display:block;font-size:16px}.summary{color:var(--secondary-text-color,#a8adb3);font-size:13px}
       .chev{color:var(--secondary-text-color);transition:.25s}.sec.open .chev{transform:rotate(180deg)}
       .body{display:none;padding:0 12px 12px;flex-direction:column;gap:8px}.sec.open .body{display:flex}
       .sec.desktop .head{cursor:default}

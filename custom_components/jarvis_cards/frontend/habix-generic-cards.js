@@ -3,8 +3,8 @@ const JG_COLORS={red:["244,67,54","#ef5350"],green:["76,175,80","#66bb6a"],orang
 const jgColor=n=>JG_COLORS[n]||JG_COLORS.grey;
 const jgEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const JG_BASE=`:host{display:block;width:100%;min-width:0;box-sizing:border-box}
- ha-card{background:var(--ha-card-background,var(--card-background-color,#1c1f27));border-radius:24px;box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#e8eaf0);height:100%;box-sizing:border-box;overflow:hidden}
- .muted{color:var(--secondary-text-color,#9aa3b2)}`;
+ ha-card{background:var(--ha-card-background,var(--card-background-color,#1b1c1e));border-radius:18px;box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#f5f5f5);height:100%;box-sizing:border-box;overflow:hidden}
+ .muted{color:var(--secondary-text-color,#a8adb3)}`;
 function jgNavigate(p){history.pushState(null,"",p);window.dispatchEvent(new CustomEvent("location-changed",{detail:{replace:false}}));}
 function jgMoreInfo(el,id){el.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:id},bubbles:true,composed:true}));}
 function jgAction(el,hass,action,entityId){
@@ -267,11 +267,11 @@ class HabixCameraCard extends HTMLElement{
   const when=snap?.last_updated?`Snapshot · ${jgAgo(snap.last_updated)}`:"Snapshot";
   const chips=this._chipBattery()+this._chipMotion()+this._chipDetection();
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
-   .cam{position:relative;aspect-ratio:16/9;cursor:pointer;background:linear-gradient(160deg,#333,#1d1d20);overflow:hidden}
+   .cam{position:relative;aspect-ratio:16/9;cursor:pointer;background:#232527;overflow:hidden}
    .cam img,.cam ha-camera-stream{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
    .cam::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.5),transparent 45%);pointer-events:none}
    .name{position:absolute;left:14px;bottom:12px;font-weight:700;font-size:16px;color:#fff;text-shadow:0 1px 6px #000;z-index:2}
-   .when{position:absolute;left:14px;bottom:36px;font-size:12px;color:#e3e6ea;text-shadow:0 1px 6px #000;z-index:2}
+   .when{position:absolute;left:14px;bottom:36px;font-size:12px;color:#f5f5f5;text-shadow:0 1px 6px #000;z-index:2}
    .play{position:absolute;right:12px;bottom:12px;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;color:#fff;z-index:2}
    .play ha-icon{--mdc-icon-size:22px}
    .live{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;background:rgba(200,30,30,.92);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 10px;border-radius:99px;z-index:3}
@@ -287,12 +287,12 @@ class HabixCameraCard extends HTMLElement{
     animation:habix-camera-spin .8s linear infinite}
    @keyframes habix-camera-spin{to{transform:rotate(360deg)}}
    @media(prefers-reduced-motion:reduce){.spinner{animation-duration:2s}}
-   .off-ico{position:absolute;inset:0;display:grid;place-items:center;color:#8a8f98}.off-ico ha-icon{--mdc-icon-size:48px}
+   .off-ico{position:absolute;inset:0;display:grid;place-items:center;color:#7d838a}.off-ico ha-icon{--mdc-icon-size:48px}
    .chips{display:flex;gap:8px;padding:10px 12px 12px;flex-wrap:wrap}
-   .chip{display:inline-flex;align-items:center;gap:6px;background:var(--secondary-background-color,#2a2a2c);color:var(--primary-text-color,#c9c9cd);font-size:12px;padding:6px 11px;border-radius:99px;border:1px solid transparent;font:inherit}
+   .chip{display:inline-flex;align-items:center;gap:6px;background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5);font-size:12px;padding:6px 11px;border-radius:99px;border:1px solid transparent;font:inherit}
    .chip ha-icon{--mdc-icon-size:16px}
-   .chip.warn{color:#ffb340}.chip.bad{color:#ff6b5e}
-   button.chip{cursor:pointer}button.chip.on{color:#7ee2a0;border-color:rgba(126,226,160,.4)}
+   .chip.warn{color:#fbbf24}.chip.bad{color:#f87171}
+   button.chip{cursor:pointer}button.chip.on{color:#34d399;border-color:rgba(52,211,153,.45)}
   </style><ha-card>
    <div class="cam" id="cam" title="${this._live?"Tocca per snapshot":"Tocca per live ingrandita"}">
     ${this._live&&!offline?`${pic?`<img src="${jgEsc(pic)}" alt="">`:""}<ha-camera-stream></ha-camera-stream>
@@ -389,17 +389,17 @@ class HabixPresetChips extends HTMLElement{
    .head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
    .ico{width:42px;height:42px;border-radius:50%;background:rgba(${rgb},.16);color:${fg};display:grid;place-items:center;flex:none}
    .ico ha-icon{--mdc-icon-size:22px}
-   .head b{display:block;font-size:16px}.head span{color:var(--secondary-text-color,#9aa3b2);font-size:13px}
+   .head b{display:block;font-size:16px}.head span{color:var(--secondary-text-color,#a8adb3);font-size:13px}
    .presets{display:grid;grid-template-columns:repeat(${c.columns||4},1fr);gap:8px}
-   .preset{background:var(--secondary-background-color,#242426);border:1.5px solid transparent;border-radius:16px;
-    padding:12px 4px 10px;text-align:center;cursor:pointer;color:var(--primary-text-color,#c9c9cd);font:inherit;min-width:0}
+   .preset{background:var(--secondary-background-color,#232527);border:1.5px solid transparent;border-radius:16px;
+    padding:12px 4px 10px;text-align:center;cursor:pointer;color:var(--primary-text-color,#f5f5f5);font:inherit;min-width:0}
    .preset ha-icon{--mdc-icon-size:22px;display:block;margin:0 auto 5px;opacity:.75}
    .preset .pl{font-size:12px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .preset.active{background:rgba(${rgb},.14);border-color:${fg};color:${fg}}
    .preset.active ha-icon{opacity:1}
-   .preset.danger.active{background:rgba(255,107,94,.12);border-color:#ff6b5e;color:#ff8a7d}
-   .empty{color:var(--secondary-text-color,#9aa3b2);font-size:13px}
-   .divider{height:1px;background:var(--divider-color,rgba(255,255,255,.12));margin:14px 0 2px}
+   .preset.danger.active{background:rgba(248,113,113,.12);border-color:#f87171;color:#f87171}
+   .empty{color:var(--secondary-text-color,#a8adb3);font-size:13px}
+   .divider{height:1px;background:var(--divider-color,rgba(255,255,255,.09));margin:14px 0 2px}
   </style><ha-card><div class="wrap">
    ${c.hide_header?"":`<div class="head"><span class="ico"><ha-icon icon="${jgEsc(c.icon||"mdi:fire")}"></ha-icon></span>
     <div><b>${jgEsc(name)}</b>${sub?`<span>${jgEsc(sub)}</span>`:""}</div></div>`}
@@ -429,9 +429,9 @@ function jgDefaultTone(state){
  if(["unavailable","unknown"].includes(state))return"alarm";
  return"neutral";
 }
-const JG_TONES={ok:["52,199,89","#5ee08a"],alarm:["255,69,58","#ff7a6e"],warn:["255,179,64","#ffb340"],
- neutral:["158,158,158","#c9c9cd"],purple:["191,90,242","#d8a7f5"],blue:["66,165,245","#90caf9"],
- orange:["255,122,26","#ffa25e"],green:["52,199,89","#5ee08a"],red:["255,69,58","#ff7a6e"],grey:["158,158,158","#c9c9cd"]};
+const JG_TONES={ok:["52,211,153","#34d399"],alarm:["248,113,113","#f87171"],warn:["251,191,36","#fbbf24"],
+ neutral:["125,131,138","#a8adb3"],purple:["191,90,242","#d8a7f5"],blue:["111,168,187","#6fa8bb"],
+ orange:["255,122,26","#ffa25e"],green:["52,211,153","#34d399"],red:["248,113,113","#f87171"],grey:["125,131,138","#a8adb3"]};
 function jgToneColor(tone,color){
  if(color)return jgColor(color);
  return JG_TONES[tone]||JG_TONES.neutral;
@@ -529,9 +529,9 @@ class HabixStatusCard extends HTMLElement{
    .t{flex:1;min-width:0}.vertical .t{flex:none}
    .t b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .vertical .t b{white-space:normal}
-   .t span{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
-   .value{font-size:27px;font-weight:800;line-height:1.1;color:var(--primary-text-color,#e8eaf0)}
-   .value small{font-size:13px;color:var(--secondary-text-color,#9aa3b2);font-weight:600;margin-left:3px}
+   .t span{color:var(--secondary-text-color,#a8adb3);font-size:13px;line-height:1.35;display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+   .value{font-size:27px;font-weight:800;line-height:1.1;color:var(--primary-text-color,#f5f5f5)}
+   .value small{font-size:13px;color:var(--secondary-text-color,#a8adb3);font-weight:600;margin-left:3px}
    .pill{font-size:11px;font-weight:800;letter-spacing:.05em;padding:5px 11px;border-radius:99px;flex:none;
     background:rgba(${rgb},.16);color:${fg};text-transform:uppercase}
    @container(max-width:320px){
@@ -615,12 +615,12 @@ class HabixChipsCard extends HTMLElement{
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
    ha-card{background:transparent;box-shadow:none;border:0;overflow:visible}
    .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:${align};align-items:center;padding:2px}
-   .chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;background:var(--ha-card-background,var(--card-background-color,#1c1f26));
-    border:1px solid var(--divider-color,#2a2e38);border-radius:99px;padding:8px 14px;
-    color:var(--primary-text-color,#e8eaed);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;min-width:0}
+   .chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;background:var(--ha-card-background,var(--card-background-color,#1b1c1e));
+    border:1px solid var(--divider-color,rgba(255,255,255,.09));border-radius:99px;padding:8px 14px;
+    color:var(--primary-text-color,#f5f5f5);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;min-width:0}
    .chip ha-icon{--mdc-icon-size:17px;color:var(--chip-fg);flex:none}
    .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-   .chip small{color:var(--secondary-text-color,#9aa3b2);font-weight:500;white-space:nowrap}
+   .chip small{color:var(--secondary-text-color,#a8adb3);font-weight:500;white-space:nowrap}
    .chip:active{transform:scale(.98)}
   </style><ha-card><div class="chips">${c.chips.map((chip,i)=>this._chip(chip,i)).join("")}</div></ha-card>`;
   this.shadowRoot.querySelectorAll(".chip").forEach(el=>el.addEventListener("click",()=>{
@@ -684,19 +684,19 @@ class HabixTabsCard extends HTMLElement{
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
    :host{background:transparent}
    .tabs{display:grid;grid-template-columns:repeat(${tabs.length},minmax(0,1fr));max-width:100%;
-    background:var(--ha-card-background,var(--card-background-color,#1c2127));
-    border:1px solid var(--divider-color,#2a313a);border-radius:999px;padding:5px;gap:4px;margin-bottom:14px}
-   .tab{min-width:0;border:0;background:transparent;color:var(--secondary-text-color,#9aa3ad);
+    background:var(--ha-card-background,var(--card-background-color,#1b1c1e));
+    border:1px solid var(--divider-color,rgba(255,255,255,.09));border-radius:999px;padding:5px;gap:4px;margin-bottom:14px}
+   .tab{min-width:0;border:0;background:transparent;color:var(--secondary-text-color,#a8adb3);
     font:inherit;font-weight:700;font-size:13px;padding:11px 4px;border-radius:999px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;gap:5px;transition:.2s;white-space:nowrap;overflow:hidden}
    .tab ha-icon{--mdc-icon-size:17px;flex:none}
    .tab .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
-   .tab .n{font-size:11px;background:var(--secondary-background-color,#2a313a);color:var(--primary-text-color,#c7ced6);
+   .tab .n{font-size:11px;background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5);
     border-radius:999px;padding:2px 7px;font-weight:800;flex:none}
-   .tab.active{background:var(--primary-text-color,#f2f4f7);color:var(--card-background-color,#111418);
+   .tab.active{background:#f5f5f5;color:#111;
     box-shadow:0 4px 14px rgba(0,0,0,.35)}
-   .tab.active .n{background:var(--card-background-color,#111418);color:var(--primary-text-color,#fff)}
-   .tab:not(.active):hover{color:var(--primary-text-color,#e6eaef)}
+   .tab.active .n{background:#111;color:#f5f5f5}
+   .tab:not(.active):hover{color:var(--primary-text-color,#f5f5f5)}
    .body{min-width:0}
    @media(max-width:640px){
     .tabs{border-radius:22px}
@@ -943,7 +943,7 @@ class HabixLightCard extends HTMLElement{
  _pct(){const b=this._state()?.attributes?.brightness;return b==null?100:Math.max(1,Math.round(b/255*100));}
  _color(){
   const a=this._state()?.attributes||{};
-  if(this._state()?.state!=="on")return"#2a2a2c";
+  if(this._state()?.state!=="on")return"#232527";
   if(a.color_mode==="color_temp"&&a.color_temp_kelvin)return jlTempColor(a.color_temp_kelvin);
   if(Array.isArray(a.rgb_color))return"#"+a.rgb_color.map(n=>Math.round(n).toString(16).padStart(2,"0")).join("");
   if(Array.isArray(a.hs_color))return jlHsvHex(a.hs_color[0],a.hs_color[1]/100);
@@ -971,48 +971,48 @@ class HabixLightCard extends HTMLElement{
  _build(){
   const c=this._config;
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
-   .tile{width:100%;text-align:left;font:inherit;cursor:pointer;padding:14px;border:1px solid var(--divider-color,#2c2c2e);transition:.2s;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-   .tile:active{transform:scale(.985)}.tile.pressing{outline:3px solid #ff9500;outline-offset:2px;transform:scale(.98)}
+   .tile{width:100%;text-align:left;font:inherit;cursor:pointer;padding:14px;border:1px solid var(--divider-color,rgba(255,255,255,.09));transition:.2s;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+   .tile:active{transform:scale(.985)}.tile.pressing{outline:3px solid #fbbf24;outline-offset:2px;transform:scale(.98)}
    .top{display:flex;align-items:flex-start;gap:10px}
-   .bulb{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#2a2a2c;transition:.3s;flex:none;color:#fff}
+   .bulb{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#232527;transition:.3s;flex:none;color:#fff}
    .bulb ha-icon{--mdc-icon-size:24px}
    .name{font-size:15px;font-weight:700;line-height:1.25;display:block;overflow-wrap:anywhere}
-   .state{color:var(--secondary-text-color,#9a9a9e);font-size:12px;display:block;margin-top:3px;line-height:1.35}
-   .toggle{margin-left:auto;width:46px;height:27px;border-radius:99px;background:#3a3a3c;position:relative;flex:none}
+   .state{color:var(--secondary-text-color,#a8adb3);font-size:12px;display:block;margin-top:3px;line-height:1.35}
+   .toggle{margin-left:auto;width:46px;height:27px;border-radius:99px;background:#3a3d40;position:relative;flex:none}
    .toggle i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.25s}
-   .toggle.on{background:#ff9500}.toggle.on i{left:22px}
-   .bar{height:8px;border-radius:99px;background:var(--secondary-background-color,#333);margin-top:16px;overflow:hidden}
-   .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff9500,#ffd9a0);transition:.25s}
-   .foot{display:flex;justify-content:space-between;gap:8px;color:var(--secondary-text-color,#8e8e93);font-size:11px;margin-top:8px}
-   .foot b{color:var(--primary-text-color,#ddd);font-size:11px;text-align:right}
+   .toggle.on{background:#fbbf24}.toggle.on i{left:22px}
+   .bar{height:8px;border-radius:99px;background:var(--secondary-background-color,#232527);margin-top:16px;overflow:hidden}
+   .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#fbbf24,#ffd9a0);transition:.25s}
+   .foot{display:flex;justify-content:space-between;gap:8px;color:var(--secondary-text-color,#7d838a);font-size:11px;margin-top:8px}
+   .foot b{color:var(--primary-text-color,#f5f5f5);font-size:11px;text-align:right}
    .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center;z-index:999;padding:0}
    .backdrop.open{display:flex}
-   .modal{background:var(--ha-card-background,var(--card-background-color,#1c1c1e));color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,#333);border-radius:28px 28px 0 0;width:min(520px,100%);max-height:92vh;overflow:auto;padding:18px 18px 24px;animation:jlup .25s ease;box-sizing:border-box}
+   .modal{background:var(--ha-card-background,var(--card-background-color,#1b1c1e));color:var(--primary-text-color,#f5f5f5);border:1px solid var(--divider-color,rgba(255,255,255,.09));border-radius:28px 28px 0 0;width:min(520px,100%);max-height:92vh;overflow:auto;padding:18px 18px 24px;animation:jlup .25s ease;box-sizing:border-box}
    @media(min-width:640px){.backdrop{align-items:center;padding:20px}.modal{border-radius:28px}}
    @keyframes jlup{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
-   .grab{width:42px;height:5px;border-radius:99px;background:#444;margin:0 auto 14px}@media(min-width:640px){.grab{display:none}}
+   .grab{width:42px;height:5px;border-radius:99px;background:#3a3d40;margin:0 auto 14px}@media(min-width:640px){.grab{display:none}}
    .head{display:flex;align-items:center;gap:12px}.head .bulb{width:56px;height:56px}.head .bulb ha-icon{--mdc-icon-size:29px}
    .head .name{font-size:18px}.head .state{font-size:13px}
-   .close{margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff);font-size:20px;cursor:pointer;flex:none}
-   .rowlabel{display:flex;justify-content:space-between;color:var(--secondary-text-color,#c9c9cd);font-size:13px;margin:18px 2px 8px}
-   .rowlabel b{color:var(--primary-text-color,#fff)}
+   .close{margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5);font-size:20px;cursor:pointer;flex:none}
+   .rowlabel{display:flex;justify-content:space-between;color:var(--secondary-text-color,#a8adb3);font-size:13px;margin:18px 2px 8px}
+   .rowlabel b{color:var(--primary-text-color,#f5f5f5)}
    input[type=range]{width:100%;height:34px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
-   input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:99px;background:var(--track,#444)}
+   input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:99px;background:var(--track,#232527)}
    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-7px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.25);box-shadow:0 2px 8px rgba(0,0,0,.5)}
-   input[type=range]::-moz-range-track{height:12px;border-radius:99px;background:var(--track,#444)}
+   input[type=range]::-moz-range-track{height:12px;border-radius:99px;background:var(--track,#232527)}
    input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.25)}
-   .bright{--track:linear-gradient(90deg,#3a2a18,#ffb340,#fff3d6)}.temp{--track:linear-gradient(90deg,#ff9a3c,#ffd9a0,#fff,#cfe4ff)}
+   .bright{--track:linear-gradient(90deg,#3a2a18,#fbbf24,#fff3d6)}.temp{--track:linear-gradient(90deg,#ff9a3c,#ffd9a0,#fff,#cfe4ff)}
    .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-   .preset{border:1px solid var(--divider-color,#333);background:var(--secondary-background-color,#242426);color:var(--primary-text-color,#ddd);border-radius:16px;padding:10px 4px;text-align:center;cursor:pointer;font-size:12px;font:inherit}
+   .preset{border:1px solid var(--divider-color,rgba(255,255,255,.09));background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5);border-radius:16px;padding:10px 4px;text-align:center;cursor:pointer;font-size:12px;font:inherit}
    .preset i{display:block;width:30px;height:30px;border-radius:50%;margin:0 auto 6px;border:2px solid rgba(255,255,255,.15)}
-   .preset.sel{border-color:#ff9500;background:rgba(255,149,0,.12)}
+   .preset.sel{border-color:#fbbf24;background:rgba(251,191,36,.12)}
    .wheelwrap{display:flex;justify-content:center;padding:6px 0 2px}
    .wheel{position:relative;width:min(240px,70vw);aspect-ratio:1;border-radius:50%;cursor:pointer;touch-action:none;background:radial-gradient(circle,#fff 0%,rgba(255,255,255,0) 68%),conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 8px 24px rgba(0,0,0,.35)}
    .marker{position:absolute;width:28px;height:28px;border:3px solid #fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none;background:#ff7a00;left:50%;top:50%}
    .colors{display:flex;gap:10px;flex-wrap:wrap}
    .sw{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.18);cursor:pointer;padding:0}
-   .bigoff{width:100%;margin-top:20px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff);font-size:15px;cursor:pointer;font:inherit}
-   .bigoff.on{background:#ff9500;color:#1c1000;font-weight:700}
+   .bigoff{width:100%;margin-top:20px;border:0;border-radius:14px;padding:14px;background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5);font-size:15px;cursor:pointer;font:inherit}
+   .bigoff.on{background:#fbbf24;color:#111;font-weight:700}
    .modal.off .dim{opacity:.45}
   </style>
   <ha-card class="tile" id="tile" role="button" tabindex="0" ${c.modal_only?'style="display:none"':""}>
@@ -1249,40 +1249,40 @@ function jgAlarmDetailData(hass,config){
 const JG_ALARM_DETAIL_CSS=`
  .ad-sec{margin-top:16px}
  .ad-sec h3{margin:0 0 8px;font-size:13px;font-weight:800;letter-spacing:.05em;
-  text-transform:uppercase;color:var(--secondary-text-color,#9aa3b2)}
+  text-transform:uppercase;color:var(--secondary-text-color,#a8adb3)}
  .ad-parts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
  @media(max-width:380px){.ad-parts{grid-template-columns:1fr}}
- .ad-part{background:var(--secondary-background-color,#2c2c2e);border-radius:18px;padding:12px;min-width:0}
+ .ad-part{background:var(--secondary-background-color,#232527);border-radius:18px;padding:12px;min-width:0}
  .ad-part .ad-name{display:block;font-size:14.5px;font-weight:800;overflow-wrap:anywhere}
  .ad-part .ad-chip{margin-top:7px}
  .ad-rows{display:flex;flex-direction:column;gap:6px}
- .ad-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#34c759}
- .ad-dot.warn{background:#ffb340}.ad-dot.alarm{background:#ef5350}.ad-dot.muted{background:#636366}
+ .ad-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#34d399}
+ .ad-dot.warn{background:#fbbf24}.ad-dot.alarm{background:#f87171}.ad-dot.muted{background:#7d838a}
  .ad-faults{display:flex;flex-wrap:wrap;gap:7px}
- .ad-out-meta{color:var(--secondary-text-color,#9aa3b2);font-size:12px}
+ .ad-out-meta{color:var(--secondary-text-color,#a8adb3);font-size:12px}
  .ad-row{display:flex;align-items:center;gap:10px;min-width:0;
-  background:var(--secondary-background-color,#24272f);border-radius:14px;padding:9px 12px}
+  background:var(--secondary-background-color,#232527);border-radius:14px;padding:9px 12px}
  .ad-row .ad-name{flex:1;min-width:0;font-size:14px;font-weight:600;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .ad-chip{flex:none;font-size:11px;font-weight:800;letter-spacing:.04em;
   padding:4px 10px;border-radius:99px;text-transform:uppercase}
- .ad-chip.ok{background:rgba(129,201,149,.16);color:#81c995}
- .ad-chip.armed{background:rgba(242,139,130,.16);color:#f28b82}
- .ad-chip.warn{background:rgba(255,179,64,.16);color:#ffb340}
- .ad-chip.alarm{background:rgba(239,83,80,.20);color:#ff8a80}
- .ad-chip.muted{background:rgba(158,158,158,.16);color:#bdbdbd}
- .ad-note{font-size:13px;color:var(--secondary-text-color,#9aa3b2);line-height:1.45}
+ .ad-chip.ok{background:rgba(52,211,153,.14);color:#34d399}
+ .ad-chip.armed{background:rgba(248,113,113,.14);color:#f87171}
+ .ad-chip.warn{background:rgba(251,191,36,.14);color:#fbbf24}
+ .ad-chip.alarm{background:rgba(248,113,113,.18);color:#f87171}
+ .ad-chip.muted{background:rgba(125,131,138,.16);color:#a8adb3}
+ .ad-note{font-size:13px;color:var(--secondary-text-color,#a8adb3);line-height:1.45}
  .ad-ev{display:flex;gap:10px;font-size:13px;line-height:1.4;padding:7px 2px;
-  border-bottom:1px solid var(--divider-color,rgba(255,255,255,.08))}
+  border-bottom:1px solid var(--divider-color,rgba(255,255,255,.09))}
  .ad-ev:last-child{border-bottom:0}
- .ad-ev time{flex:none;color:var(--secondary-text-color,#9aa3b2);font-variant-numeric:tabular-nums}
+ .ad-ev time{flex:none;color:var(--secondary-text-color,#a8adb3);font-variant-numeric:tabular-nums}
  .ad-ev span{min-width:0;overflow-wrap:anywhere}
  .ad-ev .ad-ev-ico{flex:none}
  .ad-action{width:100%;margin-top:16px;border:0;border-radius:999px;padding:13px;
   font:inherit;font-weight:800;font-size:14px;cursor:pointer}
- .ad-action.arm{background:rgba(242,139,130,.18);color:#f28b82}
- .ad-action.disarm{background:rgba(239,83,80,.18);color:#ff8a80}
- .ad-foot-note{color:var(--secondary-text-color,#9aa3b2);font-size:12.5px;
+ .ad-action.arm{background:rgba(248,113,113,.14);color:#f87171}
+ .ad-action.disarm{background:rgba(248,113,113,.14);color:#f87171}
+ .ad-foot-note{color:var(--secondary-text-color,#a8adb3);font-size:12.5px;
   text-align:center;margin-top:11px;line-height:1.45}`;
 function jgAlarmDetailHtml(data){
  const chip=(cls,text)=>`<span class="ad-chip ${cls}">${jgEsc(text)}</span>`;
@@ -1415,7 +1415,7 @@ class HabixAlarmCard extends HTMLElement{
   if(!al.any){this.shadowRoot.innerHTML="";return;}
   const s=this._state(),armed=this._armed(),act=this._action();
   const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
-  const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
+  const color=s?.state==="triggered"?"#ef5350":armed?"#f87171":"#34d399";
   const btn=act?`<button class="toggle ${act}" id="toggle">${act==="arm"?"Arma":"Disarma"}</button>`:"";
   const showDetail=this._config.show_detail!==false;
   const hint=showDetail
@@ -1424,44 +1424,44 @@ class HabixAlarmCard extends HTMLElement{
    ha-card{padding:12px 16px;cursor:pointer;user-select:none;-webkit-user-select:none;
     -webkit-touch-callout:none;touch-action:manipulation}
    .alarmRow{display:flex;align-items:center;gap:14px}
-   .hint{color:var(--secondary-text-color,#9aa3b2);font-size:12.5px;margin-top:11px;
-    padding-top:10px;border-top:1px solid var(--divider-color,#2c2c2e);text-align:center}
-   .hint b{color:var(--primary-text-color,#e8eaf0)}
+   .hint{color:var(--secondary-text-color,#a8adb3);font-size:12.5px;margin-top:11px;
+    padding-top:10px;border-top:1px solid var(--divider-color,rgba(255,255,255,.09));text-align:center}
+   .hint b{color:var(--primary-text-color,#f5f5f5)}
    .shield{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"width:48px;height:48px;background:#ef5350;color:#fff;border-radius:50%":""}}
    .shield ha-icon{--mdc-icon-size:${s?.state==="triggered"?"30px":"40px"}}
    .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .st{font-weight:700;color:${color}}
-   .detail{color:var(--secondary-text-color,#9aa3b2);font-size:13px;line-height:1.35;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+   .detail{color:var(--secondary-text-color,#a8adb3);font-size:13px;line-height:1.35;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .toggle{flex:none;border-radius:999px;padding:8px 14px;background:transparent;font-weight:700;font-size:13px;cursor:pointer}
-   .toggle.arm{border:1px solid rgba(242,139,130,.55);color:#f28b82}
-   .toggle.disarm{border:1px solid rgba(129,201,149,.55);color:#81c995}
-   .toggle:active{background:rgba(127,140,160,.18)}
+   .toggle.arm{border:1px solid rgba(248,113,113,.55);color:#f87171}
+   .toggle.disarm{border:1px solid rgba(52,211,153,.55);color:#34d399}
+   .toggle:active{background:rgba(255,255,255,.08)}
    ${JG_ALARM_DETAIL_CSS}
    .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;z-index:9998;padding:0}
-   .sheet{background:var(--ha-card-background,var(--card-background-color,#1c1c1e));color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,#333);border-radius:28px 28px 0 0;width:min(420px,100%);max-height:92vh;overflow:auto;padding:18px 18px 24px;animation:jaup .25s ease;box-sizing:border-box}
+   .sheet{background:var(--ha-card-background,var(--card-background-color,#1b1c1e));color:var(--primary-text-color,#f5f5f5);border:1px solid var(--divider-color,rgba(255,255,255,.09));border-radius:28px 28px 0 0;width:min(420px,100%);max-height:92vh;overflow:auto;padding:18px 18px 24px;animation:jaup .25s ease;box-sizing:border-box}
    @media(min-width:640px){.backdrop{align-items:center;padding:20px}.sheet{border-radius:28px}}
    @keyframes jaup{from{transform:translateY(28px);opacity:.4}to{transform:none;opacity:1}}
-   .grab{width:42px;height:5px;border-radius:99px;background:#444;margin:0 auto 14px}@media(min-width:640px){.grab{display:none}}
+   .grab{width:42px;height:5px;border-radius:99px;background:#3a3d40;margin:0 auto 14px}@media(min-width:640px){.grab{display:none}}
    .head{display:flex;align-items:center;gap:12px;text-align:left}
-   .badge{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--secondary-background-color,#2a2a2c);flex:none;color:${color}}
+   .badge{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--secondary-background-color,#232527);flex:none;color:${color}}
    .badge ha-icon{--mdc-icon-size:30px}
-   .head .name{font-size:18px}.head .state{font-size:13px;color:var(--secondary-text-color,#9a9a9e);margin-top:2px}
-   .close{margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff);font-size:20px;cursor:pointer;flex:none}
-   .dots{text-align:center;letter-spacing:12px;font-size:22px;min-height:36px;margin:16px 0 4px;color:#8ab4f8}
-   .dots.err{color:#f28b82;animation:shake .35s}
+   .head .name{font-size:18px}.head .state{font-size:13px;color:var(--secondary-text-color,#a8adb3);margin-top:2px}
+   .close{margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5);font-size:20px;cursor:pointer;flex:none}
+   .dots{text-align:center;letter-spacing:12px;font-size:22px;min-height:36px;margin:16px 0 4px;color:#6fa8bb}
+   .dots.err{color:#f87171;animation:shake .35s}
    @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
    .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-   .pad button{border:1px solid var(--divider-color,#333);background:var(--secondary-background-color,#242426);color:var(--primary-text-color,#ddd);border-radius:16px;padding:14px 4px;font-size:18px;cursor:pointer;font:inherit}
-   .pad button:active{background:rgba(127,140,160,.3)}
-   .pad button.fp{color:#8ab4f8;display:grid;place-items:center}
+   .pad button{border:1px solid var(--divider-color,rgba(255,255,255,.09));background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5);border-radius:16px;padding:14px 4px;font-size:18px;cursor:pointer;font:inherit}
+   .pad button:active{background:#2b2e30}
+   .pad button.fp{color:#cfe6ee;display:grid;place-items:center;background:linear-gradient(120deg,#1f4e5f,#2f4f74 55%,#4b3f6e);border-color:rgba(111,168,187,.5)}
    .pad button.fp ha-icon{--mdc-icon-size:26px}
    .pad button:disabled{opacity:.45}
    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
    .row button{border:0;border-radius:16px;padding:14px;font-size:15px;cursor:pointer;font:inherit}
-   .cancel{background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff)}.confirm{color:#fff;font-weight:700}
+   .cancel{background:var(--secondary-background-color,#232527);color:var(--primary-text-color,#f5f5f5)}.confirm{color:#fff;font-weight:700}
    .confirm.arm{background:#a33b3b}.confirm.disarm{background:#2e7d4f}
    .confirm:disabled{opacity:.45}
-   .msg{min-height:18px;font-size:12px;color:#fdd663;margin-top:10px;text-align:center}
+   .msg{min-height:18px;font-size:12px;color:#fbbf24;margin-top:10px;text-align:center}
   </style>
   <ha-card id="alarmCard">
    <div class="alarmRow">
@@ -1686,12 +1686,12 @@ class HabixAlarmDetailCard extends HTMLElement{
   const s=this._hass?.states[this._config.entity];
   const armed=s?.state?.startsWith("armed");
   const name=this._config.name||s?.attributes?.friendly_name||"Allarme";
-  const color=s?.state==="triggered"?"#ef5350":armed?"#f28b82":"#81c995";
+  const color=s?.state==="triggered"?"#ef5350":armed?"#f87171":"#34d399";
   this.shadowRoot.innerHTML=`<style>${JG_BASE}
    ha-card{padding:16px}
    .head{display:flex;align-items:center;gap:12px}
    .badge{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;
-    background:var(--secondary-background-color,#2a2a2c);color:${color}}
+    background:var(--secondary-background-color,#232527);color:${color}}
    .badge ha-icon{--mdc-icon-size:28px}
    .name{font-size:17px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
    .state{font-size:13px;color:${color};font-weight:700;margin-top:2px}
