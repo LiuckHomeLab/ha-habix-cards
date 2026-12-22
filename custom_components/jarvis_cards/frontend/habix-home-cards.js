@@ -158,14 +158,28 @@ const JC_WX_CSS = `
 class HabixWelcomeCard extends HTMLElement {
   static getConfigElement(){return document.createElement("habix-welcome-card-editor");}
   static getStubConfig(hass){return{weather_entity:jcStubEntity(hass,["weather"],"weather.casa")};}
-  constructor(){ super(); this.attachShadow({mode:"open"}); this._feedback={}; this._feedbackTimers={}; }
+  constructor(){ super(); this.attachShadow({mode:"open"}); this._feedback={}; this._feedbackTimers={}; this._badgeWs={}; this._badgeWsAt=0; this._badgeWsLoading=false; }
   setConfig(config){
     if(!config.weather_entity && !config.buttons) throw new Error("weather_entity o buttons richiesti");
     this._config = config;
     this._sig = null;
     this._render();
   }
-  set hass(hass){ this._hass = hass; this._render(); }
+  set hass(hass){ this._hass = hass; this._maybeBadgeWs(); this._render(); }
+  async _maybeBadgeWs(){
+    const types=[...new Set((this._config?.buttons||[]).map(b=>b.badge_ws).filter(Boolean))];
+    if(!types.length || !this._hass?.callWS || this._badgeWsLoading) return;
+    if(Date.now()-this._badgeWsAt<30000) return;
+    this._badgeWsLoading=true;
+    try{
+      for(const type of types){
+        try{ const res=await this._hass.callWS({type});
+          this._badgeWs[type]=res?.count ?? res?.value ?? null;
+        }catch(e){ this._badgeWs[type]=null; }
+      }
+      this._badgeWsAt=Date.now(); this._sig=null;
+    } finally{ this._badgeWsLoading=false; this._render(); }
+  }
   disconnectedCallback(){ document.removeEventListener("keydown", this._wxKey);
     Object.values(this._feedbackTimers || {}).forEach((t) => clearTimeout(t)); }
   getCardSize(){ return 4; }
@@ -269,8 +283,8 @@ class HabixWelcomeCard extends HTMLElement {
     const name = over.name || b.name || "";
     const icon = over.icon || b.icon || "mdi:gesture-tap-button";
     const [rgb, fg] = jcColor(over.color || b.color);
-    const badgeVal = b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null;
-    const badge = badgeVal != null && !["unknown","unavailable",""].includes(String(badgeVal))
+    const badgeVal = b.badge_ws ? this._badgeWs?.[b.badge_ws] : (b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null);
+    const badge = badgeVal != null && !["unknown","unavailable",""].includes(String(badgeVal)) && !(b.badge_ws && String(badgeVal)==="0")
       ? `<span class="bdg">${jcEsc(badgeVal)}</span>` : "";
     return `<button class="scene${fb?.phase === "pending" ? " pending" : ""}" data-entity="${jcEsc(b.entity_id || "")}" aria-live="polite" style="--rgb:${rgb};--fg:${fg}">
       <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon>${badge}</span>
@@ -290,7 +304,8 @@ class HabixWelcomeCard extends HTMLElement {
         b.state_entity ? this._hass?.states[b.state_entity]?.attributes?.is_closed : null,
         this._feedbackEntity(b) ? this._hass?.states[this._feedbackEntity(b)]?.state : null,
         this._feedbackEntity(b) ? this._hass?.states[this._feedbackEntity(b)]?.attributes?.last_unlocked : null,
-        b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null]),
+        b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null,
+        b.badge_ws ? this._badgeWs?.[b.badge_ws] : null]),
       now.toDateString(), now.getHours(), this._feedback]);
     if(sig === this._sig) return;
     this._sig = sig;
