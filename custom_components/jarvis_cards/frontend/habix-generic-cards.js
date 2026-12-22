@@ -1339,7 +1339,12 @@ function jgAlarmDetailHtml(data){
 // modale codice. Visibilita dai permessi esposti dall'entita (attributi
 // arm_users/disarm_users/default_admins, es. Fracarro Defender): chi non puo
 // ne armare ne disarmare non vede la card. Codice mai salvato: va al servizio
-// alarm_control_panel, verifica e permessi restano lato HA.
+// alarm_control_panel, verifica e permessi restano lato HA. Nel tastierino,
+// a sinistra dello 0, pulsante impronta: chiede la conferma Habix Confirm
+// al backend allarme (fracarro_defender/fingerprint_start), che esegue il
+// comando lato server dopo la firma biometrica; il codice resta alternativa
+// e non va mai sul telefono. Senza Habix Confirm/telefono abbinato il
+// pulsante mostra l'errore e il tastierino resta usabile.
 // Apertura da notifica/link: ?habix-alarm=<entity_id> (o =1; legacy ?jarvis-alarm=) apre subito la
 // modale dell'azione disponibile e rimuove il parametro, cosi chiudendola o
 // ricaricando la pagina non si riapre.
@@ -1347,7 +1352,7 @@ class HabixAlarmCard extends HTMLElement{
  static getConfigElement(){return document.createElement("habix-alarm-card-editor");}
  static getStubConfig(hass){return{entity:jgStubEntity(hass,["alarm_control_panel"],"alarm_control_panel.esempio")};}
  constructor(){
-  super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._detailOpen=false;this._busy=false;this._err="";
+  super();this.attachShadow({mode:"open"});this._code="";this._open=false;this._detailOpen=false;this._busy=false;this._err="";this._msg="";this._fpToken=0;
   this._urlHandler=()=>this._maybeOpenFromUrl();
  }
  connectedCallback(){
@@ -1448,6 +1453,9 @@ class HabixAlarmCard extends HTMLElement{
    .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
    .pad button{border:1px solid var(--divider-color,#333);background:var(--secondary-background-color,#242426);color:var(--primary-text-color,#ddd);border-radius:16px;padding:14px 4px;font-size:18px;cursor:pointer;font:inherit}
    .pad button:active{background:rgba(127,140,160,.3)}
+   .pad button.fp{color:#8ab4f8;display:grid;place-items:center}
+   .pad button.fp ha-icon{--mdc-icon-size:26px}
+   .pad button:disabled{opacity:.45}
    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
    .row button{border:0;border-radius:16px;padding:14px;font-size:15px;cursor:pointer;font:inherit}
    .cancel{background:var(--secondary-background-color,#2c2c2e);color:var(--primary-text-color,#fff)}.confirm{color:#fff;font-weight:700}
@@ -1535,25 +1543,25 @@ class HabixAlarmCard extends HTMLElement{
    const act=this._action();
    footer.innerHTML=(act
     ?`<button class="ad-action ${act}" id="detailAction">${act==="arm"?"Arma con codice":"Disarma con codice"}</button>`:"")
-    +`<div class="ad-foot-note">Card e dettaglio completamente invisibili agli utenti non autorizzati.<br>Arma/Disarma chiede sempre il codice, verificato lato Home Assistant.</div>`;
+    +`<div class="ad-foot-note">Card e dettaglio completamente invisibili agli utenti non autorizzati.<br>Arma/Disarma chiede codice o impronta, verificati lato Home Assistant.</div>`;
    footer.querySelector("#detailAction")?.addEventListener("click",()=>{
     this._closeDetail();this._openModal();});
   }
  }
  _openModal(){
   this._act=this._action();if(!this._act)return;
-  this._code="";this._err="";this._open=true;this._renderModal();
+  this._code="";this._err="";this._msg="";this._open=true;this._renderModal();
   this._esc=e=>{if(e.key==="Escape")this._closeModal();};
   document.addEventListener("keydown",this._esc);
  }
  _closeModal(){
-  this._open=false;this._code="";this._busy=false;
+  this._open=false;this._code="";this._busy=false;this._msg="";this._fpToken++;
   document.removeEventListener("keydown",this._esc);
   this._sig=null;this._render(); // forza rimozione modale dal DOM
  }
  _renderModal(){
   const act=this._act,arm=act==="arm";
-  const keys=["1","2","3","4","5","6","7","8","9","","0","⌫"];
+  const keys=["1","2","3","4","5","6","7","8","9","fp","0","⌫"];
   this._renderShell();
   const modal=this.shadowRoot.querySelector("#modal");
   const st=this._state(),armed=this._armed();
@@ -1561,10 +1569,12 @@ class HabixAlarmCard extends HTMLElement{
   <div class="sheet" role="dialog" aria-modal="true" aria-label="${arm?"Armare":"Disarmare"} l'allarme">
    <div class="grab"></div>
    <div class="head"><div class="badge"><ha-icon icon="${st?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
-   <div style="min-width:0"><div class="name">${arm?"Armare l'allarme?":"Disarmare l'allarme?"}</div><div class="state">Inserisci il codice utente</div></div>
+   <div style="min-width:0"><div class="name">${arm?"Armare l'allarme?":"Disarmare l'allarme?"}</div><div class="state">Inserisci il codice utente o usa l\u2019impronta</div></div>
    <button class="close" id="close" aria-label="Chiudi">✕</button></div>
    <div class="dots" id="dots"></div>
-   <div class="pad">${keys.map(k=>`<button data-k="${k}" ${k?"":"disabled style='visibility:hidden'"}>${k}</button>`).join("")}</div>
+   <div class="pad">${keys.map(k=>k==="fp"
+     ?`<button data-k="fp" class="fp" id="fp" aria-label="${arm?"Arma":"Disarma"} con impronta" title="${arm?"Arma":"Disarma"} con impronta"><ha-icon icon="mdi:fingerprint"></ha-icon></button>`
+     :`<button data-k="${k}">${k}</button>`).join("")}</div>
    <div class="row"><button class="cancel" id="cancel">Annulla</button>
    <button class="confirm ${act}" id="confirm">${arm?"Arma":"Disarma"}</button></div>
    <div class="msg" id="msg"></div>
@@ -1575,8 +1585,9 @@ class HabixAlarmCard extends HTMLElement{
   modal.querySelector("#confirm").addEventListener("click",()=>this._confirm());
   modal.querySelectorAll(".pad button[data-k]").forEach(b=>b.addEventListener("click",()=>{
    const k=b.dataset.k;if(!k||this._busy)return;
+   if(k==="fp"){this._fingerprint();return;}
    this._code=k==="⌫"?this._code.slice(0,-1):(this._code+k).slice(0,12);
-   this._err="";this._syncModal();
+   this._err="";this._msg="";this._syncModal();
   }));
   this._syncModal();
  }
@@ -1587,9 +1598,53 @@ class HabixAlarmCard extends HTMLElement{
   const dots=this.shadowRoot.querySelector("#dots");if(!dots)return;
   dots.textContent=this._code?"●".repeat(this._code.length):"○○○○";
   dots.classList.toggle("err",!!this._err);
-  const msg=this.shadowRoot.querySelector("#msg");if(msg)msg.textContent=this._err;
+  const msg=this.shadowRoot.querySelector("#msg");if(msg)msg.textContent=this._err||this._msg;
   const confirm=this.shadowRoot.querySelector("#confirm");
   if(confirm)confirm.disabled=this._busy||!this._code;
+  const fp=this.shadowRoot.querySelector("#fp");
+  if(fp)fp.disabled=this._busy;
+ }
+ async _fingerprint(){
+  if(this._busy)return;
+  const token=++this._fpToken;
+  this._busy=true;this._err="";this._msg="Apro Habix Confirm: conferma con l'impronta";this._syncModal();
+  try{
+   const started=await this._hass.callWS({type:"fracarro_defender/fingerprint_start",
+    entity_id:this._config.entity,action:this._act});
+   if(token!==this._fpToken)return;
+   // Flusso diretto come Key Vault: Habix Confirm si apre da sola sopra
+   // HA (prompt impronta automatico), alla conferma si chiude e si torna
+   // qui. Companion Android vuole l'URI intent, non lo scheme grezzo.
+   if(/Android/i.test(navigator.userAgent||"")&&started.challenge_id){
+    window.location.href=`intent://challenge/${started.challenge_id}`+
+     "#Intent;scheme=habixconfirm;package=it.habix.confirm;end";
+   }else{
+    this._msg="Apri Habix Confirm sul telefono e conferma con l'impronta";this._syncModal();
+   }
+   const deadline=Date.now()+90000;
+   while(Date.now()<deadline){
+    await new Promise(r=>{
+     const timer=setTimeout(r,1500);
+     const onVis=()=>{if(!document.hidden){clearTimeout(timer);
+      document.removeEventListener("visibilitychange",onVis);r();}};
+     document.addEventListener("visibilitychange",onVis);
+    });
+    if(token!==this._fpToken||!this._open)return;
+    const result=await this._hass.callWS({type:"fracarro_defender/fingerprint_result",
+     entity_id:this._config.entity,ref:started.ref});
+    if(token!==this._fpToken||!this._open)return;
+    if(result.state==="done"){this._closeModal();return;}
+    if(result.state==="denied")throw new Error("Conferma rifiutata sul telefono: usa il codice");
+    if(result.state==="error")throw new Error(result.error||"Comando non riuscito: usa il codice");
+    if(result.state==="expired")break;
+   }
+   throw new Error("Tempo scaduto: riprova o usa il codice");
+  }catch(e){
+   if(token!==this._fpToken)return;
+   this._busy=false;this._msg="";
+   this._err=(e&&e.message)||"Impronta non disponibile: usa il codice";
+   this._syncModal();
+  }
  }
  async _confirm(){
   if(this._busy||!this._code)return;
@@ -1669,6 +1724,6 @@ window.customCards.push(
  {type:"habix-tabs-card",preview:true,name:"Habix Tabs",description:"Tab a pillola segmentata con conteggio, ricordata per dispositivo"},
  {type:"habix-grid-card",preview:true,name:"Habix Grid",description:"Griglia responsive con colonne, aree nominate e auto-fill"},
  {type:"habix-light-card",preview:true,name:"Habix Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
- {type:"habix-alarm-card",preview:true,name:"Habix Alarm",description:"Allarme compatto: tocco codice, pressione lunga dettaglio, nascosta ai non autorizzati"},
+ {type:"habix-alarm-card",preview:true,name:"Habix Alarm",description:"Allarme compatto: tocco codice o impronta, pressione lunga dettaglio, nascosta ai non autorizzati"},
  {type:"habix-alarm-detail-card",preview:true,name:"Habix Alarm Detail",description:"Dettaglio allarme: partizioni, linee, guasti, eventi, nascosta ai non autorizzati"},
 );

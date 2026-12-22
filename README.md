@@ -30,7 +30,7 @@ configurazione e annulla/ripeti.
 | `custom:habix-tabs-card` | Tab a pillola segmentata con conteggio, tab attiva ricordata per dispositivo |
 | `custom:habix-grid-card` | Contenitore responsive con colonne, aree nominate e auto-fill, senza CSS libero nelle plance |
 | `custom:habix-light-card` | Tile luce compatta; se la luce prevede colori, pressione lunga apre la modale con luminosità, temperatura bianco e ruota colori |
-| `custom:habix-alarm-card` | Allarme compatto: tocco = tastierino codice, pressione lunga = dettaglio; invisibile agli utenti non autorizzati |
+| `custom:habix-alarm-card` | Allarme compatto: tocco = tastierino codice (pulsante impronta Habix Confirm a sinistra dello 0), pressione lunga = dettaglio; invisibile agli utenti non autorizzati |
 | `custom:habix-alarm-detail-card` | Dettaglio allarme autonomo in sola lettura: partizioni, linee, guasti, uscite ed eventi recenti |
 
 La lista della spesa non fa più parte di Habix Cards: è l'integrazione
