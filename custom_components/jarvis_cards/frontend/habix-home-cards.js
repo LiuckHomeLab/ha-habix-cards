@@ -493,7 +493,7 @@ class HabixRoomCard extends HTMLElement {
       this._lightModal = document.createElement("habix-light-card");
       document.body.appendChild(this._lightModal);
     }
-    this._lightModal.setConfig({entity:sub.entity_id, name:sub.name, icon:sub.icon, modal_only:true});
+    this._lightModal.setConfig({entity:sub.entity_id, name:sub.name, icon:sub.icon, modal_only:true, invert_color_temp:!!sub.invert_color_temp});
     this._lightModal.hass = this._hass;
     this._lightModal.openModal();
     return true;
