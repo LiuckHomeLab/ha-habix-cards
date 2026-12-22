@@ -918,7 +918,9 @@ class HabixGridCard extends HTMLElement{
 // Tile compatta: tocco = on/off. Se la luce prevede colori, pressione lunga
 // apre modale con luminosita, temperatura, preset, ruota colori e rapidi.
 // Senza colori resta compatta solo on/off, nessuna modale.
-// Config: {entity, name?, icon?}
+// Config: {entity, name?, icon?, invert_color_temp?} — invert per luci
+// (es. Tuya) con scala caldo/freddo opposta: preset/slider/etichetta
+// mostrano i Kelvin reali e inviano min+max-K.
 const JL_PALETTE=["#ff7a00","#ff3b30","#ff6ec7","#af52de","#0a84ff","#64d2ff","#30d158","#ffd60a"];
 function jlHsvHex(h,s){const c=s,x=c*(1-Math.abs((h/60)%2-1)),m=1-c;let r=0,g=0,b=0;
  if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
@@ -940,11 +942,12 @@ class HabixLightCard extends HTMLElement{
  _modes(){return this._state()?.attributes?.supported_color_modes||[];}
  _isColor(){return this._modes().some(m=>["hs","rgb","rgbw","rgbww","xy"].includes(m));}
  _hasTemp(){return this._modes().includes("color_temp");}
+ _temp(k){const a=this._state()?.attributes||{},lo=a.min_color_temp_kelvin||2700,hi=a.max_color_temp_kelvin||6500;return this._config.invert_color_temp?lo+hi-k:k;}
  _pct(){const b=this._state()?.attributes?.brightness;return b==null?100:Math.max(1,Math.round(b/255*100));}
  _color(){
   const a=this._state()?.attributes||{};
   if(this._state()?.state!=="on")return"#232527";
-  if(a.color_mode==="color_temp"&&a.color_temp_kelvin)return jlTempColor(a.color_temp_kelvin);
+  if(a.color_mode==="color_temp"&&a.color_temp_kelvin)return jlTempColor(this._temp(a.color_temp_kelvin));
   if(Array.isArray(a.rgb_color))return"#"+a.rgb_color.map(n=>Math.round(n).toString(16).padStart(2,"0")).join("");
   if(Array.isArray(a.hs_color))return jlHsvHex(a.hs_color[0],a.hs_color[1]/100);
   return"#ffb46b";
@@ -954,7 +957,7 @@ class HabixLightCard extends HTMLElement{
   if(s.state!=="on")return"Spenta";
   const a=s.attributes||{},pct=this._pct();
   if(a.color_mode==="color_temp"&&a.color_temp_kelvin){
-   const k=Math.round(a.color_temp_kelvin);
+   const k=Math.round(this._temp(a.color_temp_kelvin));
    const n=k<=3000?"Calda":k<=4500?"Neutra":"Fredda";
    return`Accesa · ${n} ${k}K · ${pct}%`;
   }
@@ -1083,13 +1086,13 @@ class HabixLightCard extends HTMLElement{
    ["pointerup","pointercancel","change"].forEach(ev=>el.addEventListener(ev,()=>{this._interacting=false;this._sync();}));
   });
   bright.addEventListener("input",()=>{q("bval").textContent=bright.value+"%";this._callSoon({brightness_pct:Number(bright.value)});});
-  temp.addEventListener("input",()=>{q("tval").textContent=temp.value+"K";this._callSoon({color_temp_kelvin:Number(temp.value)});});
+  temp.addEventListener("input",()=>{q("tval").textContent=temp.value+"K";this._callSoon({color_temp_kelvin:this._temp(Number(temp.value))});});
   q("presets").querySelectorAll(".preset").forEach(btn=>btn.addEventListener("click",()=>{
    const p=btn.dataset.preset;
    if(p==="notte")this._call({hs_color:[30,100],brightness_pct:6});
-   else if(p==="calda")this._call({color_temp_kelvin:2700,brightness_pct:30});
-   else if(p==="neutra")this._call({color_temp_kelvin:4000,brightness_pct:60});
-   else this._call({color_temp_kelvin:6500,brightness_pct:100});
+   else if(p==="calda")this._call({color_temp_kelvin:this._temp(2700),brightness_pct:30});
+   else if(p==="neutra")this._call({color_temp_kelvin:this._temp(4000),brightness_pct:60});
+   else this._call({color_temp_kelvin:this._temp(6500),brightness_pct:100});
   }));
   // ruota colori
   const wheel=q("wheel");let dragging=false;
@@ -1137,14 +1140,14 @@ class HabixLightCard extends HTMLElement{
   const a=s?.attributes||{};
   q("tempwrap").style.display=this._hasTemp()?"":"none";
   if(a.color_mode==="color_temp"&&a.color_temp_kelvin){
-   if(document.activeElement!==q("temp"))q("temp").value=Math.round(a.color_temp_kelvin/100)*100;
-   q("tval").textContent=Math.round(a.color_temp_kelvin)+"K";
+   if(document.activeElement!==q("temp"))q("temp").value=Math.round(this._temp(a.color_temp_kelvin)/100)*100;
+   q("tval").textContent=Math.round(this._temp(a.color_temp_kelvin))+"K";
   }else q("tval").textContent="—";
   // preset selezionato
   let sel=null;
   if(on&&Array.isArray(a.hs_color)&&Math.abs(a.hs_color[0]-30)<12&&a.hs_color[1]>85&&pct<=10)sel="notte";
   else if(on&&a.color_mode==="color_temp"&&a.color_temp_kelvin){
-   const k=a.color_temp_kelvin;sel=k<=3000?"calda":k<=4500?"neutra":"fredda";
+   const k=this._temp(a.color_temp_kelvin);sel=k<=3000?"calda":k<=4500?"neutra":"fredda";
   }
   q("presets").querySelectorAll(".preset").forEach(b=>b.classList.toggle("sel",b.dataset.preset===sel));
   if(Array.isArray(a.hs_color)){

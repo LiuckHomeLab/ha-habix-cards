@@ -45,6 +45,8 @@ const JE_SCHEMAS = {
       { name: "icon", label: "Icona", selector: { icon: {} } },
       { name: "modal_only", label: "Solo modale (tile nascosta)", default: false,
         selector: { boolean: {} } },
+      { name: "invert_color_temp", label: "Temperatura invertita (calda/fredda scambiate)",
+        default: false, selector: { boolean: {} } },
     ],
   },
   status: {
