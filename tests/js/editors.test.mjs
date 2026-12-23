@@ -15,8 +15,8 @@ eval(readFileSync(path.join(frontend, "habix-editors.js"), "utf8"));
 const E = globalThis.HabixCardEditors;
 
 
-test("editor per tutti i 14 tipi di card", () => {
-  assert.equal(Object.keys(E.editors).length, 28); // 14 Habix + 14 alias legacy
+test("editor per tutti i 15 tipi di card", () => {
+  assert.equal(Object.keys(E.editors).length, 30); // 15 Habix + 15 alias legacy
   for (const [tag, [schemaKey, cardType]] of Object.entries(E.editors)) {
     assert.ok(E.schemas[schemaKey], `${tag}: schema ${schemaKey} mancante`);
     assert.ok(cardType.startsWith("custom:habix-") || cardType.startsWith("custom:jarvis-"), tag);

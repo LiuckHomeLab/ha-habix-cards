@@ -13,7 +13,7 @@ CARD_TYPES = [
     "habix-person-card", "habix-title-card", "habix-camera-card",
     "habix-preset-chips", "habix-status-card", "habix-chips-card",
     "habix-tabs-card", "habix-grid-card", "habix-light-card",
-    "habix-alarm-card", "habix-alarm-detail-card",
+    "habix-alarm-card", "habix-alarm-detail-card", "habix-cover-card",
 ]
 
 
@@ -30,7 +30,7 @@ class CardsStaticTest(unittest.TestCase):
             self.assertIn(f'defineHabixCard("{card}"', joined, card)
             self.assertIn(f'document.createElement("{card}-editor")', joined, card)
             self.assertIn(f'"{card}-editor":', editors, card)
-        # getStubConfig per ogni card (14 definizioni nelle card).
+        # getStubConfig per ogni card (15 definizioni nelle card).
         stubs = sum(
             text.count("static getStubConfig")
             for name, text in files.items() if name != "habix-editors.js"
@@ -87,6 +87,20 @@ class CardsStaticTest(unittest.TestCase):
     def test_no_personal_defaults(self):
         joined = "\n".join(_all_js().values())
         # Nessun servizio di notifica personale di default nelle card.
+
+
+
+class CoverCardStaticTest(unittest.TestCase):
+    def test_cover_card_contract(self):
+        generic = _all_js()["habix-generic-cards.js"]
+        editors = _all_js()["habix-editors.js"]
+        for text in [
+            'custom:habix-cover-card', 'show_estimated_note', 'group_entity',
+            'open_cover', 'close_cover', 'stop_cover', 'set_cover_position',
+            'In apertura', 'In chiusura', 'Non disponibile',
+            'Tutte le tende', 'repeating-linear-gradient',
+        ]:
+            self.assertIn(text, generic + editors)
 
 
 if __name__ == "__main__":

@@ -272,6 +272,29 @@ const JE_SCHEMAS = {
         selector: { number: { min: 0, max: 20, step: 1, mode: "box" } } },
     ],
   },
+  cover: {
+    cardType: "custom:habix-cover-card",
+    note: "Senza entità gruppo, i comandi Tutte le tende vanno a tutte " +
+      "le cover selezionate. Nomi e icone per singola tenda si impostano " +
+      "da YAML con oggetti in entities e vengono preservati finché non " +
+      "modifichi l'elenco dal selettore.",
+    fields: [
+      { name: "title", label: "Titolo", default: "Tende",
+        selector: { text: {} } },
+      { name: "icon", label: "Icona", selector: { icon: {} } },
+      { name: "entities", label: "Tende", required: true,
+        selector: { entity: { domain: "cover", multiple: true } } },
+      { name: "group_entity", label: "Entità gruppo (vuoto = tutte le tende)",
+        selector: { entity: { domain: "cover" } } },
+      { name: "group_name", label: "Nome gruppo", default: "Tutte le tende",
+        selector: { text: {} } },
+      { name: "show_group", label: "Mostra comando gruppo", default: true,
+        selector: { boolean: {} } },
+      { name: "show_estimated_note",
+        label: "Nota posizione stimata (es. Somfy RTS)", default: false,
+        selector: { boolean: {} } },
+    ],
+  },
 };
 
 // Pulizia config in uscita: preserva le chiavi non gestite, rimuove vuoti e
@@ -597,6 +620,7 @@ const JE_EDITORS = {
   "habix-light-card-editor": ["light", "custom:habix-light-card"],
   "habix-alarm-card-editor": ["alarm", "custom:habix-alarm-card"],
   "habix-alarm-detail-card-editor": ["alarm", "custom:habix-alarm-detail-card"],
+  "habix-cover-card-editor": ["cover", "custom:habix-cover-card"],
 };
 for (const [tag, [schemaKey, cardType]] of Object.entries({ ...JE_EDITORS })) {
   JE_EDITORS[tag.replace(/^habix-/, "jarvis-")] =

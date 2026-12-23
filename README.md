@@ -5,7 +5,7 @@
 # Habix Cards
 
 Card Lovelace generiche per Home Assistant, in stile compatto da telefono:
-welcome con scene, stanze, persone, sezioni collassabili, allarme, luci,
+welcome con scene, stanze, persone, sezioni collassabili, allarme, luci, tende,
 stati parlanti e contenitori responsive. Tutte hanno **editor visivo** con
 selettori entità/icona nativi, anteprima, copia/incolla JSON della
 configurazione e annulla/ripeti.
@@ -32,6 +32,7 @@ configurazione e annulla/ripeti.
 | `custom:habix-light-card` | Tile luce compatta; se la luce prevede colori, pressione lunga apre la modale con luminosità, temperatura bianco e ruota colori |
 | `custom:habix-alarm-card` | Allarme compatto: tocco = tastierino codice (pulsante impronta Habix Confirm a sinistra dello 0), pressione lunga = dettaglio; invisibile agli utenti non autorizzati |
 | `custom:habix-alarm-detail-card` | Dettaglio allarme autonomo in sola lettura: partizioni, linee, guasti, uscite ed eventi recenti |
+| `custom:habix-cover-card` | Tende/cover con gruppo, finestra illustrata, percentuale, cursore, preset e comandi Chiudi/Stop/Apri |
 
 La lista della spesa non fa più parte di Habix Cards: è l'integrazione
 separata [Smart Basket](https://github.com/LiuckHomeLab/ha-smart-basket)
@@ -177,11 +178,42 @@ varianti `tablet_*`/`mobile_*`, `areas` nominate e breakpoint sulla
 larghezza reale della card (`container_breakpoints: true`). Le card figlie
 possono usare `grid_area` oppure `view_layout: {"grid-area": nome}`.
 
+## Tende
+
+![Card tende](docs/habix-cover.png)
+
+*Screenshot con dati di esempio, generato dalla card reale.*
+
+```yaml
+type: custom:habix-cover-card
+title: Tende
+icon: mdi:blinds-horizontal
+entities:
+  - entity: cover.tenda_soggiorno
+    name: Tenda soggiorno
+  - entity: cover.tenda_camera
+    name: Tenda camera
+  - entity: cover.tenda_studio
+    name: Tenda studio
+# group_entity: cover.tutte_le_tende  # opzionale
+group_name: Tutte le tende
+show_group: true
+show_estimated_note: true
+```
+
+Senza `group_entity`, i comandi di gruppo vengono inviati a tutte le cover
+in `entities`. Se `group_entity` è presente, vengono inviati solo a quel
+gruppo cover. Cursore e preset compaiono solo quando l'entità supporta
+`set_cover_position` ed espone `current_position`; comandi non supportati o
+entità non disponibili restano disabilitati. `show_estimated_note: true`
+mostra l'avviso per sistemi come Somfy RTS, dove la percentuale è stimata
+dai tempi di movimento e non comunicata dalla tenda.
+
 ## Note e limiti
 
 - L'editor visivo preserva le chiavi che non gestisce (`cards` figlie,
   `buttons`, `sub_entities`, `chips`, `tabs`, `state_map`, `tap_action`,
-  `entities`…), che restano impostabili da YAML; i campi vuoti o uguali al
+  `entities` con nomi/icone per tenda…), che restano impostabili da YAML; i campi vuoti o uguali al
   default vengono rimossi dalla configurazione.
 - La visibilità della card allarme dipende dai permessi esposti
   dall'entità allarme: senza attributi `arm_users`/`disarm_users`/

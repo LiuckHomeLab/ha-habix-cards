@@ -1699,7 +1699,7 @@ class HabixAlarmDetailCard extends HTMLElement{
    .name{font-size:17px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
    .state{font-size:13px;color:${color};font-weight:700;margin-top:2px}
    ${JG_ALARM_DETAIL_CSS}
-  </style><ha-card>
+  </style><ha-card><div class="cover-wrap">
    <div class="head"><div class="badge"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
    <div style="min-width:0"><div class="name">${jgEsc(name)}</div>
    <div class="state">${jgEsc(jgAlarmLabel(s?.state))}</div></div></div>
@@ -1707,6 +1707,346 @@ class HabixAlarmDetailCard extends HTMLElement{
   </ha-card>`;
  }
 }
+
+// ------------------------------------------------------------------ cover
+// Tende/cover generiche. Config:
+// {title?, icon?, entities:[entity_id|{entity,name?,icon?}],
+//  group_entity?, group_name?, show_group?, show_estimated_note?}
+// Senza group_entity i comandi di gruppo vanno a tutte le cover configurate;
+// con group_entity vanno solo a quella (gruppo HA/ESPSomfy gia' esistente).
+const JC_FEATURES={open:1,close:2,set_position:4,stop:8};
+function jcNormalizeCovers(config){
+ const raw=Array.isArray(config?.entities)?config.entities:
+  (Array.isArray(config?.covers)?config.covers:[]);
+ return raw.map(item=>{
+  if(typeof item==="string")return{entity:item};
+  if(item&&typeof item==="object")return{
+   entity:item.entity||item.entity_id,name:item.name,icon:item.icon};
+  return null;
+ }).filter(item=>item?.entity);
+}
+function jcCoverPosition(state){
+ const pos=Number(state?.attributes?.current_position);
+ return Number.isFinite(pos)?Math.max(0,Math.min(100,Math.round(pos))):null;
+}
+function jcCoverLabel(state){
+ if(!state||["unavailable","unknown"].includes(state.state))
+  return "Non disponibile";
+ if(state.state==="opening")return "In apertura";
+ if(state.state==="closing")return "In chiusura";
+ const pos=jcCoverPosition(state);
+ if(pos===100)return "Aperta";
+ if(pos===0)return "Chiusa";
+ if(pos!==null)return `Aperta al ${pos}%`;
+ return state.state==="open"?"Aperta":"Chiusa";
+}
+function jcCoverSupports(state,feature){
+ if(!state||["unavailable","unknown"].includes(state.state))return false;
+ const features=Number(state.attributes?.supported_features);
+ if(!Number.isFinite(features))return feature!=="set_position";
+ return (features&JC_FEATURES[feature])!==0;
+}
+function jcCoverService(action,entityIds,position){
+ const services={open:"open_cover",close:"close_cover",stop:"stop_cover",
+  position:"set_cover_position"};
+ const data={entity_id:entityIds.length===1?entityIds[0]:[...entityIds]};
+ if(action==="position")data.position=Math.max(0,Math.min(100,Math.round(position)));
+ return {domain:"cover",service:services[action],data};
+}
+class HabixCoverCard extends HTMLElement{
+ static getConfigElement(){return document.createElement("habix-cover-card-editor");}
+ static getStubConfig(hass){
+  const ids=Object.keys(hass?.states||{}).filter(id=>id.startsWith("cover."));
+  return {title:"Tende",icon:"mdi:blinds-horizontal",
+   entities:ids.length?ids.slice(0,3):[
+    {entity:"cover.tenda_soggiorno",name:"Tenda soggiorno"},
+    {entity:"cover.tenda_camera",name:"Tenda camera"},
+    {entity:"cover.tenda_studio",name:"Tenda studio"}],
+   show_group:true,show_estimated_note:false};
+ }
+ constructor(){super();this.attachShadow({mode:"open"});
+  this._pending=new Map();this._draft=new Map();this._feedback=new Map();}
+ setConfig(config){
+  const covers=jcNormalizeCovers(config||{});
+  if(!covers.length)throw new Error("entities richiesto: almeno una cover");
+  this._config={...config};this._covers=covers;this._build();this._sync();
+ }
+ set hass(hass){this._hass=hass;this._sync();}
+ getCardSize(){return 3+Math.ceil((this._covers?.length||1)/3)*5;}
+ getGridOptions(){return{columns:12,min_columns:6,rows:"auto"};}
+ disconnectedCallback(){
+  for(const item of this._pending.values())clearTimeout(item.timer);
+  this._pending.clear();
+ }
+ _state(id){return this._hass?.states?.[id];}
+ _name(item){
+  return item.name||this._state(item.entity)?.attributes?.friendly_name||
+   item.entity;
+ }
+ _groupIds(){
+  return this._config.group_entity?[this._config.group_entity]:
+   this._covers.map(c=>c.entity);
+ }
+ _groupSupports(action){
+  return this._groupIds().some(id=>jcCoverSupports(this._state(id),action));
+ }
+ _snapshot(ids){
+  return ids.map(id=>{const s=this._state(id);
+   return [id,s?.state||null,jcCoverPosition(s)];});
+ }
+ _clearPending(key){
+  const item=this._pending.get(key);
+  if(item)clearTimeout(item.timer);
+  this._pending.delete(key);
+ }
+ async _command(key,ids,action,position){
+  const usable=ids.filter(id=>jcCoverSupports(this._state(id),
+   action==="position"?"set_position":action));
+  if(!usable.length||!this._hass?.callService)return;
+  const before=this._snapshot(usable);
+  this._clearPending(key);this._feedback.delete(key);
+  const timer=setTimeout(()=>{
+   if(this._pending.has(key)){
+    this._pending.delete(key);
+    this._feedback.set(key,"Comando non confermato");
+    this._sync();
+   }
+  },10000);
+  this._pending.set(key,{before,timer,action});
+  this._sync();
+  const call=jcCoverService(action,usable,position);
+  try{
+   await this._hass.callService(call.domain,call.service,call.data);
+  }catch(e){
+   this._clearPending(key);
+   this._feedback.set(key,"Comando non riuscito");
+   this._sync();
+  }
+ }
+ _checkPending(){
+  for(const [key,item] of [...this._pending.entries()]){
+   const now=this._snapshot(item.before.map(x=>x[0]));
+   if(JSON.stringify(now)!==JSON.stringify(item.before)){
+    this._clearPending(key);this._feedback.delete(key);
+   }
+  }
+ }
+ _build(){
+  const c=this._config;
+  const showGroup=c.show_group!==false&&
+   (this._covers.length>1||!!c.group_entity);
+  this.shadowRoot.innerHTML=`<style>${JG_BASE}
+   ha-card{display:block;padding:16px;height:auto;min-height:100%}
+   .cover-wrap{container-type:inline-size}
+   button{font:inherit}
+   .head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+   .logo{width:42px;height:42px;border-radius:12px;background:#f4f6f8;
+    color:#315f7d;display:grid;place-items:center;flex:none}
+   .logo ha-icon{--mdc-icon-size:27px}
+   .head h2{font-size:18px;line-height:1.2;margin:0}
+   .head p{margin:2px 0 0;color:var(--secondary-text-color,#a8adb3);font-size:13px}
+   .group,.blind{background:var(--secondary-background-color,#232527);
+    border:1px solid var(--divider-color,rgba(255,255,255,.07));border-radius:14px}
+   .group{display:${showGroup?"flex":"none"};align-items:center;gap:12px;
+    padding:12px;margin-bottom:12px}
+   .group-main{min-width:0;flex:1}.group b{font-size:15px}
+   .group small{display:block;color:var(--secondary-text-color,#a8adb3);
+    margin-top:2px;font-size:12px;line-height:1.35}
+   .actions{display:flex;gap:8px;flex:none}
+   .icon-btn{width:44px;height:44px;border-radius:12px;padding:0;
+    border:1px solid var(--divider-color,rgba(255,255,255,.1));
+    background:#2b2d30;color:#fff;cursor:pointer;display:grid;place-items:center}
+   .icon-btn ha-icon{--mdc-icon-size:23px}
+   .blinds{display:grid;grid-template-columns:1fr;gap:10px}
+   @container (min-width:560px){.blinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+   @container (min-width:860px){.blinds{grid-template-columns:repeat(3,minmax(0,1fr))}}
+   .blind{padding:13px;min-width:0}
+   .row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+   .name-wrap{display:flex;gap:8px;min-width:0;align-items:flex-start}
+   .name-wrap ha-icon{--mdc-icon-size:21px;color:var(--secondary-text-color,#a8adb3);
+    margin-top:1px;flex:none}
+   .name{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+   .state{color:var(--secondary-text-color,#a8adb3);font-size:13px;margin-top:2px}
+   .pct{font-size:22px;font-weight:800;min-width:58px;text-align:right;line-height:1.15}
+   .window{height:74px;border-radius:12px;position:relative;overflow:hidden;
+    margin:12px 0;border:1px solid var(--divider-color,rgba(255,255,255,.08));
+    background:linear-gradient(180deg,#31485a,#18242d)}
+   .sun{position:absolute;right:14px;bottom:12px;width:24px;height:24px;
+    border-radius:50%;background:#f5b301;opacity:.92}
+   .shade{position:absolute;left:0;right:0;top:0;
+    background:repeating-linear-gradient(180deg,#e8e2d6 0 7px,#cfc6b6 7px 9px);
+    transition:height .45s ease}
+   .rail{position:absolute;left:0;right:0;height:5px;background:#f5b301;
+    transition:top .45s ease}
+   .slider-wrap{display:none}
+   .slider-wrap.on{display:block}
+   input[type=range]{width:100%;accent-color:#f5b301;margin:0;cursor:pointer}
+   input[type=range]:disabled{cursor:default;opacity:.45}
+   .presets{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px}
+   .presets button{height:36px;border-radius:999px;font-size:13px;padding:0 2px}
+   .controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+   .controls button{height:44px;border-radius:12px;font-size:14px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}
+   .controls ha-icon{--mdc-icon-size:20px}
+   .btn{border:1px solid var(--divider-color,rgba(255,255,255,.1));
+    background:#2b2d30;color:#fff;cursor:pointer}
+   .btn:active:not(:disabled),.icon-btn:active:not(:disabled){transform:scale(.97)}
+   .btn:disabled,.icon-btn:disabled{opacity:.38;cursor:default}
+   .primary{background:linear-gradient(135deg,#1f4e5f,#2f4f74 55%,#4b3f6e);
+    border:0;color:#fff}
+   .preset.sel{border-color:#f5b301;background:rgba(245,179,1,.14)}
+   .feedback{min-height:17px;color:#f5b301;font-size:12px;margin-top:8px}
+   .feedback:empty{display:none}
+   .note{color:var(--secondary-text-color,#8d949b);font-size:12px;
+    line-height:1.45;margin:13px 2px 0}
+   @media(max-width:420px){ha-card{padding:13px}.group{align-items:flex-start}
+    .actions{gap:6px}.icon-btn{width:41px;height:41px}}
+  </style><ha-card><div class="cover-wrap">
+   <div class="head">
+    <div class="logo"><ha-icon icon="${jgEsc(c.icon||"mdi:blinds-horizontal")}"></ha-icon></div>
+    <div><h2>${jgEsc(c.title||"Tende")}</h2><p data-role="subtitle"></p></div>
+   </div>
+   <section class="group" aria-label="Comando gruppo tende">
+    <div class="group-main"><b>${jgEsc(c.group_name||"Tutte le tende")}</b>
+     <small data-role="group-state"></small>
+     <div class="feedback" data-role="group-feedback"></div></div>
+    <div class="actions">
+     <button class="icon-btn" data-group="close" aria-label="Chiudi tutte" title="Chiudi tutte">
+      <ha-icon icon="mdi:arrow-down"></ha-icon></button>
+     <button class="icon-btn" data-group="stop" aria-label="Stop" title="Stop">
+      <ha-icon icon="mdi:stop"></ha-icon></button>
+     <button class="icon-btn primary" data-group="open" aria-label="Apri tutte" title="Apri tutte">
+      <ha-icon icon="mdi:arrow-up"></ha-icon></button>
+    </div>
+   </section>
+   <div class="blinds">
+   ${this._covers.map((item,i)=>`
+    <article class="blind" data-index="${i}">
+     <div class="row">
+      <div class="name-wrap"><ha-icon data-role="icon"></ha-icon>
+       <div><div class="name" data-role="name"></div>
+       <div class="state" data-role="state"></div></div></div>
+      <div class="pct" data-role="pct"></div>
+     </div>
+     <div class="window" aria-hidden="true"><div class="sun"></div>
+      <div class="shade" data-role="shade"></div>
+      <div class="rail" data-role="rail"></div></div>
+     <div class="slider-wrap" data-role="slider-wrap">
+      <input type="range" min="0" max="100" step="5" data-role="slider">
+      <div class="presets">${[0,25,50,75,100].map(pos=>
+       `<button class="btn preset" data-preset="${pos}">${pos}%</button>`).join("")}</div>
+     </div>
+     <div class="controls">
+      <button class="btn" data-action="close"><ha-icon icon="mdi:arrow-down"></ha-icon>Chiudi</button>
+      <button class="btn" data-action="stop"><ha-icon icon="mdi:stop"></ha-icon>Stop</button>
+      <button class="btn primary" data-action="open"><ha-icon icon="mdi:arrow-up"></ha-icon>Apri</button>
+     </div>
+     <div class="feedback" data-role="feedback"></div>
+    </article>`).join("")}
+   </div>
+   ${c.show_estimated_note?`<p class="note">La percentuale è stimata dai tempi di movimento: Somfy RTS non comunica la posizione reale. Aprendo o chiudendo del tutto, la stima si riallinea.</p>`:""}
+  </div></ha-card>`;
+  this.shadowRoot.querySelectorAll("[data-group]").forEach(btn=>{
+   btn.addEventListener("click",()=>this._command(
+    "group",this._groupIds(),btn.dataset.group));
+  });
+  this.shadowRoot.querySelectorAll(".blind").forEach((el,i)=>{
+   const item=this._covers[i];
+   el.querySelectorAll("[data-action]").forEach(btn=>{
+    btn.addEventListener("click",()=>this._command(
+     item.entity,[item.entity],btn.dataset.action));
+   });
+   el.querySelectorAll("[data-preset]").forEach(btn=>{
+    btn.addEventListener("click",()=>this._command(
+     item.entity,[item.entity],"position",Number(btn.dataset.preset)));
+   });
+   const slider=el.querySelector('[data-role="slider"]');
+   slider.addEventListener("input",()=>{
+    this._draft.set(item.entity,Number(slider.value));this._sync();
+   });
+   slider.addEventListener("change",()=>{
+    const pos=Number(slider.value);this._draft.delete(item.entity);
+    this._command(item.entity,[item.entity],"position",pos);
+   });
+  });
+ }
+ _sync(){
+  if(!this._config||!this.shadowRoot.querySelector("ha-card"))return;
+  this._checkPending();
+  const c=this._config;
+  const subtitle=this.shadowRoot.querySelector('[data-role="subtitle"]');
+  subtitle.textContent=`${this._covers.length} ${this._covers.length===1?"tenda":"tende"}`+
+   (c.show_estimated_note?" · posizione stimata":"");
+  const states=this._covers.map(item=>this._state(item.entity));
+  const moving=states.filter(s=>["opening","closing"].includes(s?.state)).length;
+  const unavailable=states.filter(s=>!s||
+   ["unavailable","unknown"].includes(s.state)).length;
+  const open=states.filter(s=>jcCoverPosition(s)===100||s?.state==="open").length;
+  const closed=states.filter(s=>jcCoverPosition(s)===0||s?.state==="closed").length;
+  const groupState=this.shadowRoot.querySelector('[data-role="group-state"]');
+  if(groupState){
+   const parts=[];
+   if(open)parts.push(`${open} ${open===1?"aperta":"aperte"}`);
+   if(closed)parts.push(`${closed} ${closed===1?"chiusa":"chiuse"}`);
+   if(moving)parts.push(`${moving} in movimento`);
+   if(unavailable)parts.push(`${unavailable} non ${unavailable===1?"disponibile":"disponibili"}`);
+   groupState.textContent=parts.join(" · ")||"Comando unico per le tende configurate";
+  }
+  const groupFeedback=this.shadowRoot.querySelector('[data-role="group-feedback"]');
+  if(groupFeedback)groupFeedback.textContent=this._pending.has("group")?
+   "Comando inviato…":(this._feedback.get("group")||"");
+  this.shadowRoot.querySelectorAll("[data-group]").forEach(btn=>{
+   btn.disabled=!this._groupSupports(btn.dataset.group);
+  });
+  this.shadowRoot.querySelectorAll(".blind").forEach((el,i)=>{
+   const item=this._covers[i],state=this._state(item.entity);
+   const pos=jcCoverPosition(state);
+   const draft=this._draft.get(item.entity);
+   const shown=draft!==undefined?draft:pos;
+   const unavailableCover=!state||
+    ["unavailable","unknown"].includes(state.state);
+   el.querySelector('[data-role="name"]').textContent=this._name(item);
+   el.querySelector('[data-role="icon"]').setAttribute("icon",
+    item.icon||state?.attributes?.icon||"mdi:blinds-horizontal");
+   el.querySelector('[data-role="state"]').textContent=
+    draft!==undefined?`Aperta al ${draft}%`:jcCoverLabel(state);
+   el.querySelector('[data-role="pct"]').textContent=
+    shown===null?"—":`${shown}%`;
+   const visual=shown!==null?shown:
+    state?.state==="open"||state?.state==="opening"?100:
+    state?.state==="closed"||state?.state==="closing"?0:50;
+   const closedPct=100-visual;
+   el.querySelector('[data-role="shade"]').style.height=`${closedPct}%`;
+   el.querySelector('[data-role="rail"]').style.top=
+    `calc(${closedPct}% - 3px)`;
+   const canPosition=jcCoverSupports(state,"set_position")&&pos!==null;
+   const sliderWrap=el.querySelector('[data-role="slider-wrap"]');
+   sliderWrap.classList.toggle("on",canPosition);
+   const slider=el.querySelector('[data-role="slider"]');
+   slider.disabled=!canPosition;
+   slider.setAttribute("aria-label",`Posizione ${this._name(item)}`);
+   if(draft===undefined&&pos!==null)slider.value=String(pos);
+   el.querySelectorAll("[data-preset]").forEach(btn=>{
+    btn.disabled=!canPosition;
+    btn.classList.toggle("sel",shown===Number(btn.dataset.preset));
+   });
+   el.querySelectorAll("[data-action]").forEach(btn=>{
+    let disabled=!jcCoverSupports(state,btn.dataset.action);
+    if(btn.dataset.action==="open"&&(pos===100||state?.state==="open"))disabled=true;
+    if(btn.dataset.action==="close"&&(pos===0||state?.state==="closed"))disabled=true;
+    btn.disabled=disabled;
+   });
+   el.querySelector('[data-role="feedback"]').textContent=
+    this._pending.has(item.entity)?"Comando inviato…":
+    (this._feedback.get(item.entity)||"");
+   el.style.opacity=unavailableCover?".72":"";
+  });
+ }
+}
+globalThis.HabixCoverCardHelpers={normalizeCovers:jcNormalizeCovers,
+ coverPosition:jcCoverPosition,coverLabel:jcCoverLabel,
+ coverSupports:jcCoverSupports,coverService:jcCoverService};
+
 
 function defineHabixCard(name,cls){try{if(!customElements.get(name))customElements.define(name,cls);}catch(e){}try{const legacy=name.replace(/^habix-/,"jarvis-");if(!customElements.get(legacy))customElements.define(legacy,class extends cls{});}catch(e){}}
 defineHabixCard("habix-camera-card",HabixCameraCard);
@@ -1718,6 +2058,7 @@ defineHabixCard("habix-grid-card",HabixGridCard);
 defineHabixCard("habix-light-card",HabixLightCard);
 defineHabixCard("habix-alarm-card",HabixAlarmCard);
 defineHabixCard("habix-alarm-detail-card",HabixAlarmDetailCard);
+defineHabixCard("habix-cover-card",HabixCoverCard);
 window.customCards=window.customCards||[];
 window.customCards.push(
  {type:"habix-camera-card",preview:true,name:"Habix Camera",description:"Snapshot statico, live al tap, chip opzionali"},
@@ -1729,4 +2070,5 @@ window.customCards.push(
  {type:"habix-light-card",preview:true,name:"Habix Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
  {type:"habix-alarm-card",preview:true,name:"Habix Alarm",description:"Allarme compatto: tocco codice o impronta, pressione lunga dettaglio, nascosta ai non autorizzati"},
  {type:"habix-alarm-detail-card",preview:true,name:"Habix Alarm Detail",description:"Dettaglio allarme: partizioni, linee, guasti, eventi, nascosta ai non autorizzati"},
+ {type:"habix-cover-card",preview:true,name:"Habix Cover",description:"Tende con gruppo, posizione, preset e comandi Apri/Stop/Chiudi"},
 );
