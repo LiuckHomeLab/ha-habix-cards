@@ -1,0 +1,44 @@
+name: Visual tests
+
+# Confronto screenshot card vs baseline approvate (tests/visual).
+# Non tocca manifest/release: gira solo su modifiche a card o harness.
+# Se il diff è voluto: guardare l'artifact, poi in locale
+#   visual_tests.py update-baseline --only cards --yes
+# e committare le baseline insieme alla modifica.
+
+on:
+  push:
+    paths:
+      - "custom_components/jarvis_cards/frontend/**"
+      - "tests/visual/**"
+      - ".github/workflows/visual-tests.yml"
+  pull_request:
+    paths:
+      - "custom_components/jarvis_cards/frontend/**"
+      - "tests/visual/**"
+      - ".github/workflows/visual-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  visual-cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installa harness
+        run: |
+          pip install -r tests/visual/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Test harness
+        run: python -m unittest discover -s tests/visual/tests -v
+      - name: Confronto visuale card
+        run: python tests/visual/visual_tests.py check --only cards
+      - name: Report diff
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-report-cards
+          path: tests/visual/out/
+          if-no-files-found: ignore

@@ -1,0 +1,172 @@
+{
+  "baselines": {
+    "alarm-armato": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "ef67088bb459e8a37cc2cd8fa0054233a5997c32977c8dde0de8e7ebbbb2d8bb"
+    },
+    "alarm-disarmato": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "40310105334ff60b2ecc1f6f9030597216738032b90ebf817b023e77ab1a8ab0"
+    },
+    "chips": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "ec6094b46038193327fc4cd16e2010c09b824e3f7c21e5a5a752293dde717116"
+    },
+    "collapsible-clima": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "64ccd026f6de25b8892b42c75b0b3960e00f0bff6a3899dd38fcd8f7dfc5a943"
+    },
+    "cover-awning-0": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "9d1972a015650f1ae9b355e1c8703a5945981885ceb0a0602ba38587388e46cc"
+    },
+    "cover-awning-100": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "73f014d265636f887a0f9b9c65976f3b1611636d8d23efdda51a7d40b1309af6"
+    },
+    "cover-awning-65": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "3155ca7680e49aca1d1da1fb01c6728829b87e27efe4e09b54f1434018c991d4"
+    },
+    "cover-gruppo-misto": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "4785c3ff982db63f97f525985461eeef6bc5c0a40f5e567d9b62a42f807c0748"
+    },
+    "cover-shutter-0": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "8e1bb0570203e92bc526d17d1eae9e2ff0e88edb09ea0b705e0a4d886a849944"
+    },
+    "cover-shutter-100": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "dc1f5aa58b88b4f8bbfd324d3059222e3897b49c905f8fb71d61bbbcfe6fbabc"
+    },
+    "cover-shutter-65": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "1a442754c8a582fbcdd6fc9f848892765ee64b5c22ca252fc3f8f77f4cebb83e"
+    },
+    "grid-stanze": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "55b33407916e578d99b003ab31b4775067b2c18a2d33363d3df2330385e79caf"
+    },
+    "light-accesa": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "465387b3fb720a906b746ee1b8c59ae013b9c3774f51897c3527ab1f99b49f42"
+    },
+    "panel-shortcuts-editor": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "panel-shortcuts",
+      "sha256": "a69b66b17fccb9212ab85881f2cf5407e1e0dd80ad9ea18608c3075c90feb64e"
+    },
+    "panel-shortcuts-lista": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "panel-shortcuts",
+      "sha256": "7088cfd9016e2583d6d706657ce3202072ef54e971b629f9054634d45b0cd0bf"
+    },
+    "panel-shortcuts-mobile": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "panel-shortcuts",
+      "sha256": "e358a1024e5785ae2f0728720a244145101517234423e244f4340e0c9f092f38"
+    },
+    "panel-suite-home": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "panel-suite",
+      "sha256": "f9719dbcab5d8fc31745555f6e8fdacaa8e7ea21414ddb1a4512e426774828ce"
+    },
+    "panel-suite-mobile": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "panel-suite",
+      "sha256": "be1fa88357f2c0b5c693ad89b2bdb2a8e896af2a2e19899e887ed84455e721c5"
+    },
+    "person-casa": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "ea38c1da1854f22e938d47a1c0cc685a1ce74eee7d42e44ffd5024c4b8a040fb"
+    },
+    "preset-chips": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "a89c4926c363b2997de78ea8800c319a4393d7a43095ed2693d3bc70dffd8fff"
+    },
+    "room-soggiorno": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "fa5e99841a717ae21dcc9796d52b9702b6bdb952fdd9122b9cde93ac5e03f70f"
+    },
+    "status-clima": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "f0a75e7aa0bf2868a61b29de14caf271b5b7a65768e16c2beb2acd67e4e48f80"
+    },
+    "status-valore": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "beaa211efa11db7590d7c734cffe1e6918ab1c0b9858fce1a52c284501c35fb4"
+    },
+    "title-sezione": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "39bf28a37d0cf4d72d942edf0ccdf2229e26255515144abc13b5273583cacfff"
+    },
+    "welcome": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "d66ea210aa3b8705067c3b91b80548d89e97f7937ad8cbce08614257bce51da6"
+    },
+    "widget-casa-4x2": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "widget",
+      "sha256": "3999ee0526c179f5a75e9e3114ec1b58eff8079c787ce5161f1395902cd971f6"
+    },
+    "widget-promemoria-4x2": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "widget",
+      "sha256": "c1378d806e41cc9599dbaa273ece316255c0776c861a8fd583f383182a7ecb63"
+    },
+    "widget-rifiuti-4x2": {
+      "approved": "2026-12-23",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "widget",
+      "sha256": "1ce004e38594692a802c06e33e3e1b6d96725c750433739ba44eadcf98b2d1b9"
+    }
+  }
+}
