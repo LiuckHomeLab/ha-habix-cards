@@ -32,7 +32,7 @@ configurazione e annulla/ripeti.
 | `custom:habix-light-card` | Tile luce compatta; se la luce prevede colori, pressione lunga apre la modale con luminosità, temperatura bianco e ruota colori |
 | `custom:habix-alarm-card` | Allarme compatto: tocco = tastierino codice (pulsante impronta Habix Confirm a sinistra dello 0), pressione lunga = dettaglio; invisibile agli utenti non autorizzati |
 | `custom:habix-alarm-detail-card` | Dettaglio allarme autonomo in sola lettura: partizioni, linee, guasti, uscite ed eventi recenti |
-| `custom:habix-cover-card` | Tende da sole/cover con gruppo, illustrazione frontale balcone, estensione, cursore, preset e comandi Chiudi/Stop/Apri |
+| `custom:habix-cover-card` | Tende da sole e tapparelle con gruppo, illustrazione frontale, posizione, cursore, preset e comandi Chiudi/Stop/Apri |
 
 La lista della spesa non fa più parte di Habix Cards: è l'integrazione
 separata [Smart Basket](https://github.com/LiuckHomeLab/ha-smart-basket)
@@ -178,11 +178,13 @@ varianti `tablet_*`/`mobile_*`, `areas` nominate e breakpoint sulla
 larghezza reale della card (`container_breakpoints: true`). Le card figlie
 possono usare `grid_area` oppure `view_layout: {"grid-area": nome}`.
 
-## Tende
+## Tende da sole e tapparelle
 
-![Card tende](docs/habix-cover.png)
+![Card tende da sole](docs/habix-cover.png)
 
-*Screenshot con dati di esempio, generato dalla card reale.*
+![Card tapparelle](docs/habix-cover-shutter.png)
+
+*Screenshot con dati di esempio, generati dalla card reale.*
 
 ```yaml
 type: custom:habix-cover-card
@@ -191,18 +193,33 @@ icon: mdi:awning-outline
 entities:
   - entity: cover.tenda_balcone_soggiorno
     name: Tenda balcone soggiorno
-  - entity: cover.tenda_balcone_camera
-    name: Tenda balcone camera
-  - entity: cover.tenda_balcone_studio
-    name: Tenda balcone studio
-# group_entity: cover.tutte_le_tende  # opzionale
-group_name: Tutte le tende
+    cover_type: awning
+  - entity: cover.tapparella_camera
+    name: Tapparella camera
+    cover_type: shutter
+# group_entity: cover.tutte_le_cover  # opzionale
+# group_name: Tutte le cover          # opzionale
 show_group: true
 show_estimated_note: true
 ```
 
-L'illustrazione frontale segue l'estensione: a 0% il telo è raccolto nel
-rullo, a 100% il bordo arriva fino alla ringhiera, disegnata dietro al telo.
+`cover_type` si può impostare per singola cover (`awning` = tenda da sole,
+`shutter` = tapparella) oppure una volta per tutta la card. La scelta per
+singola cover prevale. Nell'editor visivo il tipo globale è **Automatico /
+Tenda da sole / Tapparella**: in Automatico, `device_class: shutter` o
+`blind` mostra la tapparella, altrimenti la tenda da sole, così le
+configurazioni esistenti senza `cover_type` restano tende da sole salvo
+device class esplicita. Titolo e nome gruppo automatici seguono il tipo:
+«Tutte le tende», «Tutte le tapparelle» oppure «Tutte le cover» se il gruppo
+è misto; `title` e `group_name` espliciti vengono sempre rispettati.
+
+Per la tenda da sole l'illustrazione frontale segue l'estensione: a 0% il
+telo è raccolto nel rullo, a 100% il bordo arriva fino alla ringhiera,
+disegnata dietro al telo. Per la tapparella le lamelle scendono in chiusura:
+a 100% sono raccolte nel cassonetto e la finestra è libera, a 0% coprono
+tutta la finestra. La metrica percentuale si chiama **ESTENSIONE** per le
+tende da sole e **APERTURA** per le tapparelle.
+
 Senza `group_entity`, i comandi di gruppo vengono inviati a tutte le cover
 in `entities`. Se `group_entity` è presente, vengono inviati solo a quel
 gruppo cover. Cursore e preset compaiono solo quando l'entità supporta
@@ -217,7 +234,7 @@ inventa un ultimo comando quando Home Assistant non lo espone.
 
 - L'editor visivo preserva le chiavi che non gestisce (`cards` figlie,
   `buttons`, `sub_entities`, `chips`, `tabs`, `state_map`, `tap_action`,
-  `entities` con nomi/icone per tenda…), che restano impostabili da YAML; i campi vuoti o uguali al
+  `entities` con nomi/icone/tipo per cover…), che restano impostabili da YAML; i campi vuoti o uguali al
   default vengono rimossi dalla configurazione.
 - La visibilità della card allarme dipende dai permessi esposti
   dall'entità allarme: senza attributi `arm_users`/`disarm_users`/

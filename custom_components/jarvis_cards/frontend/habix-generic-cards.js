@@ -1709,9 +1709,12 @@ class HabixAlarmDetailCard extends HTMLElement{
 }
 
 // ------------------------------------------------------------------ cover
-// Tende da sole/cover generiche. Config:
-// {title?, icon?, entities:[entity_id|{entity,name?,icon?}],
+// Tende da sole/tapparelle. Config:
+// {title?, icon?, cover_type?:awning|shutter,
+//  entities:[entity_id|{entity,name?,icon?,cover_type?}],
 //  group_entity?, group_name?, show_group?, show_estimated_note?}
+// cover_type per singola cover vince sul globale; senza scelta esplicita
+// device_class shutter/blind seleziona tapparella, altrimenti tenda da sole.
 // Senza group_entity i comandi di gruppo vanno a tutte le cover configurate;
 // con group_entity vanno solo a quella (gruppo HA/ESPSomfy gia' esistente).
 const JC_FEATURES={open:1,close:2,set_position:4,stop:8};
@@ -1721,9 +1724,18 @@ function jcNormalizeCovers(config){
  return raw.map(item=>{
   if(typeof item==="string")return{entity:item};
   if(item&&typeof item==="object")return{
-   entity:item.entity||item.entity_id,name:item.name,icon:item.icon};
+   entity:item.entity||item.entity_id,name:item.name,icon:item.icon,
+   cover_type:["awning","shutter"].includes(item.cover_type)?
+    item.cover_type:undefined};
   return null;
  }).filter(item=>item?.entity);
+}
+function jcCoverType(item,state,config){
+ if(["awning","shutter"].includes(item?.cover_type))return item.cover_type;
+ if(["awning","shutter"].includes(config?.cover_type))return config.cover_type;
+ const deviceClass=state?.attributes?.device_class;
+ if(["shutter","blind"].includes(deviceClass))return "shutter";
+ return "awning";
 }
 function jcCoverPosition(state){
  const raw=state?.attributes?.current_position;
@@ -1762,8 +1774,29 @@ function jcCoverUpdated(state){
  if(!date||Number.isNaN(date.getTime()))return "—";
  return date.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
 }
-function jcCoverArt(position,uid){
+function jcCoverArt(position,uid,type="awning"){
  const pos=Math.max(0,Math.min(100,Number(position)||0));
+ if(type==="shutter"){
+  const bottom=38+112*(1-pos/100);
+  let slats="";
+  for(let y=42;y<bottom-3;y+=9){
+   slats+=`<path d="M48 ${y.toFixed(1)}h124" stroke="#a8b4c2" stroke-width="2"/><path d="M48 ${(y+4).toFixed(1)}h124" stroke="#eef2f6" stroke-width="2"/>`;
+  }
+  const shutter=pos<98?`<path d="M46 36h128v${(bottom-36).toFixed(1)}H46z" fill="url(#shutter${uid})" stroke="#94a3b8" stroke-width="2"/>${slats}<rect x="42" y="${(bottom-4).toFixed(1)}" width="136" height="9" rx="4" fill="#94a3b8" stroke="#64748b" stroke-width="1.5"/>`:"";
+  return `<svg viewBox="0 0 220 180" role="img" aria-label="Tapparella aperta al ${Math.round(pos)}%">
+  <defs><linearGradient id="wall${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfdff"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
+  <radialGradient id="glass${uid}"><stop offset="0" stop-color="#4a718d"/><stop offset=".65" stop-color="#21394d"/><stop offset="1" stop-color="#91a6b8"/></radialGradient>
+  <linearGradient id="shutter${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dbe3ec"/><stop offset=".5" stop-color="#f7fafc"/><stop offset="1" stop-color="#c3cedb"/></linearGradient></defs>
+  <rect x="28" y="10" width="164" height="158" rx="12" fill="url(#wall${uid})" stroke="#94a3b8" stroke-width="2"/>
+  <rect x="46" y="34" width="128" height="122" rx="7" fill="url(#glass${uid})" stroke="#64748b" stroke-width="3"/>
+  <path d="M110 36v118M48 96h124" stroke="#a8b4c2" stroke-width="2" opacity=".7"/>
+  <circle cx="174" cy="42" r="13" fill="#f5b301" opacity=".9"/>
+  <path d="M62 140 L118 48M88 148 L146 54" stroke="#fff" stroke-width="7" opacity=".13" stroke-linecap="round"/>
+  ${shutter}
+  <rect x="38" y="20" width="144" height="18" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  <path d="M48 29h124" stroke="#a8b4c2" stroke-width="2"/>
+  <rect x="40" y="154" width="140" height="8" rx="4" fill="#cbd5e1" stroke="#94a3b8"/></svg>`;
+ }
  const t=pos/100,frontY=42+92*t,leftX=42-28*t,rightX=178+28*t;
  let scallop="";
  for(let i=0;i<6;i++){
@@ -1817,6 +1850,8 @@ class HabixCoverCard extends HTMLElement{
   return item.name||this._state(item.entity)?.attributes?.friendly_name||
    item.entity;
  }
+ _type(item){return jcCoverType(item,this._state(item.entity),this._config);}
+ _types(){return this._covers.map(item=>this._type(item));}
  _groupIds(){
   return this._config.group_entity?[this._config.group_entity]:
    this._covers.map(c=>c.entity);
@@ -1970,11 +2005,11 @@ class HabixCoverCard extends HTMLElement{
     .actions{gap:6px}.icon-btn{width:41px;height:41px}}
   </style><ha-card><div class="cover-wrap">
    <div class="head">
-    <div class="logo"><ha-icon icon="${jgEsc(c.icon||"mdi:awning-outline")}"></ha-icon></div>
-    <div><h2>${jgEsc(c.title||"Tende")}</h2><p data-role="subtitle"></p></div>
+    <div class="logo"><ha-icon data-role="header-icon" icon="${jgEsc(c.icon||"mdi:awning-outline")}"></ha-icon></div>
+    <div><h2 data-role="card-title">${jgEsc(c.title||"Tende")}</h2><p data-role="subtitle"></p></div>
    </div>
-   <section class="group" aria-label="Comando gruppo tende">
-    <div class="group-main"><b>${jgEsc(c.group_name||"Tutte le tende")}</b>
+   <section class="group" aria-label="Comando gruppo cover">
+    <div class="group-main"><b data-role="group-name">${jgEsc(c.group_name||"Tutte le tende")}</b>
      <small data-role="group-state"></small>
      <div class="feedback" data-role="group-feedback"></div></div>
     <div class="actions">
@@ -2000,7 +2035,7 @@ class HabixCoverCard extends HTMLElement{
        <div class="art" data-role="art" aria-hidden="true"></div>
        <div>
         <div class="pct"><span data-role="pct"></span><small>%</small></div>
-        <div class="extension-label">ESTENSIONE</div>
+        <div class="extension-label" data-role="extension-label">ESTENSIONE</div>
         <div class="details">
          <div class="metric"><span>Stato</span>
           <strong data-role="metric-state"></strong></div>
@@ -2024,7 +2059,7 @@ class HabixCoverCard extends HTMLElement{
      <div class="feedback" data-role="feedback"></div>
     </article>`).join("")}
    </div>
-   ${c.show_estimated_note?`<p class="note">La percentuale è stimata dai tempi di movimento: Somfy RTS non comunica la posizione reale. Aprendo o chiudendo del tutto, la stima si riallinea.</p>`:""}
+   ${c.show_estimated_note?`<p class="note" data-role="estimated-note">La percentuale è stimata dai tempi di movimento e non è la posizione reale comunicata dal dispositivo. Aprendo o chiudendo del tutto, la stima si riallinea.</p>`:""}
   </div></ha-card>`;
   this.shadowRoot.querySelectorAll("[data-group]").forEach(btn=>{
    btn.addEventListener("click",()=>this._command(
@@ -2054,8 +2089,27 @@ class HabixCoverCard extends HTMLElement{
   if(!this._config||!this.shadowRoot.querySelector("ha-card"))return;
   this._checkPending();
   const c=this._config;
+  const types=this._types();
+  const allShutter=types.every(type=>type==="shutter");
+  const allAwning=types.every(type=>type==="awning");
+  const noun=this._covers.length===1?
+   (allShutter?"tapparella":allAwning?"tenda":"cover"):
+   (allShutter?"tapparelle":allAwning?"tende":"cover");
+  if(!c.title)this.shadowRoot.querySelector('[data-role="card-title"]')
+   .textContent=allShutter?"Tapparelle":allAwning?"Tende":"Cover";
+  if(!c.icon)this.shadowRoot.querySelector('[data-role="header-icon"]')
+   .setAttribute("icon",allShutter?"mdi:window-shutter":"mdi:awning-outline");
+  if(!c.group_name){
+   const groupName=this.shadowRoot.querySelector('[data-role="group-name"]');
+   if(groupName)groupName.textContent=allShutter?"Tutte le tapparelle":
+    allAwning?"Tutte le tende":"Tutte le cover";
+  }
+  const note=this.shadowRoot.querySelector('[data-role="estimated-note"]');
+  if(note)note.textContent=allAwning?
+   "La percentuale è stimata dai tempi di movimento: Somfy RTS non comunica la posizione reale. Aprendo o chiudendo del tutto, la stima si riallinea.":
+   "La percentuale è stimata dai tempi di movimento e non è la posizione reale comunicata dal dispositivo. Aprendo o chiudendo del tutto, la stima si riallinea.";
   const subtitle=this.shadowRoot.querySelector('[data-role="subtitle"]');
-  subtitle.textContent=`${this._covers.length} ${this._covers.length===1?"tenda":"tende"}`+
+  subtitle.textContent=`${this._covers.length} ${noun}`+
    (c.show_estimated_note?" · posizione stimata":"");
   const states=this._covers.map(item=>this._state(item.entity));
   const moving=states.filter(s=>["opening","closing"].includes(s?.state)).length;
@@ -2070,7 +2124,7 @@ class HabixCoverCard extends HTMLElement{
    if(closed)parts.push(`${closed} ${closed===1?"chiusa":"chiuse"}`);
    if(moving)parts.push(`${moving} in movimento`);
    if(unavailable)parts.push(`${unavailable} non ${unavailable===1?"disponibile":"disponibili"}`);
-   groupState.textContent=parts.join(" · ")||"Comando unico per le tende configurate";
+   groupState.textContent=parts.join(" · ")||`Comando unico per le ${noun} configurate`;
   }
   const groupFeedback=this.shadowRoot.querySelector('[data-role="group-feedback"]');
   if(groupFeedback)groupFeedback.textContent=this._pending.has("group")?
@@ -2086,8 +2140,12 @@ class HabixCoverCard extends HTMLElement{
    const unavailableCover=!state||
     ["unavailable","unknown"].includes(state.state);
    el.querySelector('[data-role="name"]').textContent=this._name(item);
+   const coverType=this._type(item);
    el.querySelector('[data-role="icon"]').setAttribute("icon",
-    item.icon||state?.attributes?.icon||"mdi:awning-outline");
+    item.icon||state?.attributes?.icon||
+    (coverType==="shutter"?"mdi:window-shutter":"mdi:awning-outline"));
+   el.querySelector('[data-role="extension-label"]').textContent=
+    coverType==="shutter"?"APERTURA":"ESTENSIONE";
    const label=draft!==undefined?`Aperta al ${draft}%`:jcCoverLabel(state);
    el.querySelector('[data-role="state"]').textContent=label+
     (c.show_estimated_note&&!unavailableCover?" · posizione stimata":"");
@@ -2110,9 +2168,10 @@ class HabixCoverCard extends HTMLElement{
     state?.state==="open"||state?.state==="opening"?100:
     state?.state==="closed"||state?.state==="closing"?0:50;
    const art=el.querySelector('[data-role="art"]');
-   if(art.dataset.position!==String(visual)){
-    art.dataset.position=String(visual);
-    art.innerHTML=jcCoverArt(visual,i);
+   const artKey=`${coverType}:${visual}`;
+   if(art.dataset.position!==artKey){
+    art.dataset.position=artKey;
+    art.innerHTML=jcCoverArt(visual,i,coverType);
    }
    const canPosition=jcCoverSupports(state,"set_position")&&pos!==null;
    el.querySelector('[data-role="chips"]').classList.toggle("on",canPosition);
@@ -2142,7 +2201,7 @@ class HabixCoverCard extends HTMLElement{
 globalThis.HabixCoverCardHelpers={normalizeCovers:jcNormalizeCovers,
  coverPosition:jcCoverPosition,coverLabel:jcCoverLabel,
  coverSupports:jcCoverSupports,coverService:jcCoverService,
- coverArt:jcCoverArt,coverUpdated:jcCoverUpdated};
+ coverArt:jcCoverArt,coverUpdated:jcCoverUpdated,coverType:jcCoverType};
 
 
 function defineHabixCard(name,cls){try{if(!customElements.get(name))customElements.define(name,cls);}catch(e){}try{const legacy=name.replace(/^habix-/,"jarvis-");if(!customElements.get(legacy))customElements.define(legacy,class extends cls{});}catch(e){}}
@@ -2167,5 +2226,5 @@ window.customCards.push(
  {type:"habix-light-card",preview:true,name:"Habix Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
  {type:"habix-alarm-card",preview:true,name:"Habix Alarm",description:"Allarme compatto: tocco codice o impronta, pressione lunga dettaglio, nascosta ai non autorizzati"},
  {type:"habix-alarm-detail-card",preview:true,name:"Habix Alarm Detail",description:"Dettaglio allarme: partizioni, linee, guasti, eventi, nascosta ai non autorizzati"},
- {type:"habix-cover-card",preview:true,name:"Habix Cover",description:"Tende da sole con gruppo, estensione, preset e comandi Apri/Stop/Chiudi"},
+ {type:"habix-cover-card",preview:true,name:"Habix Cover",description:"Tende da sole e tapparelle con gruppo, posizione, preset e comandi Apri/Stop/Chiudi"},
 );

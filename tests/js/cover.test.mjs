@@ -19,12 +19,15 @@ const state = (value, position, features = 15) => ({
 
 test("normalizza entities stringhe e oggetti", () => {
   assert.deepEqual(C.normalizeCovers({ entities: [
-    "cover.a", { entity: "cover.b", name: "Camera", icon: "mdi:bed" },
-    { entity_id: "cover.c" }, null,
+    "cover.a", { entity: "cover.b", name: "Camera", icon: "mdi:bed",
+      cover_type: "shutter" },
+    { entity_id: "cover.c", cover_type: "altro" }, null,
   ] }), [
     { entity: "cover.a" },
-    { entity: "cover.b", name: "Camera", icon: "mdi:bed" },
-    { entity: "cover.c", name: undefined, icon: undefined },
+    { entity: "cover.b", name: "Camera", icon: "mdi:bed",
+      cover_type: "shutter" },
+    { entity: "cover.c", name: undefined, icon: undefined,
+      cover_type: undefined },
   ]);
 });
 
@@ -73,4 +76,29 @@ test("aggiornato usa last_changed reale", () => {
 test("current_position assente non diventa 0%", () => {
   assert.equal(C.coverPosition(state("unavailable", null)), null);
   assert.equal(C.coverPosition({ state: "open", attributes: {} }), null);
+});
+
+test("tipo cover: esplicito, globale, device_class e default", () => {
+  const shutterState = { state: "open",
+    attributes: { device_class: "shutter" } };
+  const blindState = { state: "open", attributes: { device_class: "blind" } };
+  assert.equal(C.coverType({ cover_type: "awning" }, shutterState,
+    { cover_type: "shutter" }), "awning");
+  assert.equal(C.coverType({}, shutterState, { cover_type: "awning" }),
+    "awning");
+  assert.equal(C.coverType({}, shutterState, { cover_type: "auto" }),
+    "shutter");
+  assert.equal(C.coverType({}, blindState, {}), "shutter");
+  assert.equal(C.coverType({}, state("open", 50), {}), "awning");
+});
+
+test("illustrazione tapparella 0/65/100", () => {
+  const closed = C.coverArt(0, 10, "shutter");
+  const partial = C.coverArt(65, 11, "shutter");
+  const open = C.coverArt(100, 12, "shutter");
+  assert.match(closed, /Tapparella aperta al 0%/);
+  assert.match(closed, /M46 36h128v114\.0H46z/);
+  assert.match(partial, /M46 36h128v41\.2H46z/);
+  assert.doesNotMatch(open, /url\(#shutter12\)/);
+  assert.match(open, /M48 29h124/);
 });

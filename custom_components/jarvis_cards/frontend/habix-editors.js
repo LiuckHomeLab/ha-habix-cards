@@ -274,17 +274,24 @@ const JE_SCHEMAS = {
   },
   cover: {
     cardType: "custom:habix-cover-card",
-    note: "Senza entità gruppo, i comandi Tutte le tende vanno a tutte " +
-      "le cover selezionate. Nomi e icone per singola tenda si impostano " +
-      "da YAML con oggetti in entities e vengono preservati finché non " +
-      "modifichi l'elenco dal selettore.",
+    note: "Senza entità gruppo, i comandi di gruppo vanno a tutte " +
+      "le cover selezionate. Tipo, nomi e icone per singola cover si " +
+      "impostano da YAML con oggetti in entities (cover_type: awning o " +
+      "shutter) e vengono preservati finché non modifichi l'elenco dal " +
+      "selettore. Automatico riconosce tapparelle da device_class " +
+      "shutter/blind; altrimenti mostra la tenda da sole.",
     fields: [
       { name: "title", label: "Titolo", default: "Tende",
         selector: { text: {} } },
       { name: "icon", label: "Icona", selector: { icon: {} } },
-      { name: "entities", label: "Tende", required: true,
+      { name: "cover_type", label: "Tipo illustrazione", default: "auto",
+        selector: { select: { mode: "dropdown", options: [
+          { value: "auto", label: "Automatico" },
+          { value: "awning", label: "Tenda da sole" },
+          { value: "shutter", label: "Tapparella" } ] } } },
+      { name: "entities", label: "Cover", required: true,
         selector: { entity: { domain: "cover", multiple: true } } },
-      { name: "group_entity", label: "Entità gruppo (vuoto = tutte le tende)",
+      { name: "group_entity", label: "Entità gruppo (vuoto = tutte le cover)",
         selector: { entity: { domain: "cover" } } },
       { name: "group_name", label: "Nome gruppo", default: "Tutte le tende",
         selector: { text: {} } },

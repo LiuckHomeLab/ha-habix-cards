@@ -98,7 +98,9 @@ class CoverCardStaticTest(unittest.TestCase):
             'custom:habix-cover-card', 'show_estimated_note', 'group_entity',
             'open_cover', 'close_cover', 'stop_cover', 'set_cover_position',
             'In apertura', 'In chiusura', 'Non disponibile',
-            'Tutte le tende', 'ESTENSIONE', 'Aggiornato',
+            'Tutte le tende', 'Tutte le tapparelle', 'Tutte le cover',
+            'ESTENSIONE', 'APERTURA', 'Aggiornato', 'cover_type',
+            'Tenda da sole', 'Tapparella', 'mdi:window-shutter',
             '● IN MOVIMENTO', 'mdi:awning-outline',
         ]:
             self.assertIn(text, generic + editors)
