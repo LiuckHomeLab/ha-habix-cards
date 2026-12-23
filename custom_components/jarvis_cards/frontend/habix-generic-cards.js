@@ -1709,7 +1709,7 @@ class HabixAlarmDetailCard extends HTMLElement{
 }
 
 // ------------------------------------------------------------------ cover
-// Tende/cover generiche. Config:
+// Tende da sole/cover generiche. Config:
 // {title?, icon?, entities:[entity_id|{entity,name?,icon?}],
 //  group_entity?, group_name?, show_group?, show_estimated_note?}
 // Senza group_entity i comandi di gruppo vanno a tutte le cover configurate;
@@ -1726,7 +1726,9 @@ function jcNormalizeCovers(config){
  }).filter(item=>item?.entity);
 }
 function jcCoverPosition(state){
- const pos=Number(state?.attributes?.current_position);
+ const raw=state?.attributes?.current_position;
+ if(raw===null||raw===undefined||raw==="")return null;
+ const pos=Number(raw);
  return Number.isFinite(pos)?Math.max(0,Math.min(100,Math.round(pos))):null;
 }
 function jcCoverLabel(state){
@@ -1753,15 +1755,47 @@ function jcCoverService(action,entityIds,position){
  if(action==="position")data.position=Math.max(0,Math.min(100,Math.round(position)));
  return {domain:"cover",service:services[action],data};
 }
+
+function jcCoverUpdated(state){
+ const raw=state?.last_changed||state?.last_updated;
+ const date=raw?new Date(raw):null;
+ if(!date||Number.isNaN(date.getTime()))return "—";
+ return date.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+}
+function jcCoverArt(position,uid){
+ const pos=Math.max(0,Math.min(100,Number(position)||0));
+ const t=pos/100,frontY=42+92*t,leftX=42-28*t,rightX=178+28*t;
+ let scallop="";
+ for(let i=0;i<6;i++){
+  const x1=leftX+(rightX-leftX)*i/6,x2=leftX+(rightX-leftX)*(i+1)/6;
+  scallop+=` Q ${((x1+x2)/2).toFixed(1)} ${(frontY+10).toFixed(1)} ${x2.toFixed(1)} ${frontY.toFixed(1)}`;
+ }
+ const folds=[.18,.36,.5,.64,.82].map(r=>{
+  const xTop=42+136*r,xBot=leftX+(rightX-leftX)*r;
+  return `<path d="M${xTop.toFixed(1)} 40 L${xBot.toFixed(1)} ${frontY.toFixed(1)}"/>`;
+ }).join("");
+ const fabric=pos>2?`<path d="M42 38 L${leftX.toFixed(1)} ${frontY.toFixed(1)}${scallop} L178 38 Z" fill="url(#fabric${uid})" stroke="#b8ad9c" stroke-width="2" stroke-linejoin="round"/><g fill="none" stroke="#c9bda9" stroke-width="2">${folds}</g>`:"";
+ return `<svg viewBox="0 0 220 180" role="img" aria-label="Tenda da sole aperta al ${Math.round(pos)}%">
+  <defs><linearGradient id="wall${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfdff"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
+  <radialGradient id="glass${uid}"><stop offset="0" stop-color="#38566f"/><stop offset=".72" stop-color="#1b3042"/><stop offset="1" stop-color="#8295a8"/></radialGradient>
+  <linearGradient id="fabric${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f2e8"/><stop offset="1" stop-color="#d8cebd"/></linearGradient></defs>
+  <rect x="28" y="12" width="164" height="150" rx="12" fill="url(#wall${uid})" stroke="#94a3b8" stroke-width="2"/>
+  <rect x="62" y="48" width="96" height="104" rx="7" fill="url(#glass${uid})" stroke="#64748b" stroke-width="3"/>
+  <path d="M110 50v100M64 98h92" stroke="#a8b4c2" stroke-width="2" opacity=".75"/>
+  <path d="M14 162h192" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+  <g stroke="#64748b" stroke-width="3" stroke-linecap="round"><path d="M34 162v-28M64 162v-28M94 162v-28M124 162v-28M154 162v-28M184 162v-28M24 134h172"/></g>
+  <rect x="38" y="24" width="144" height="14" rx="7" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  ${fabric}</svg>`;
+}
 class HabixCoverCard extends HTMLElement{
  static getConfigElement(){return document.createElement("habix-cover-card-editor");}
  static getStubConfig(hass){
   const ids=Object.keys(hass?.states||{}).filter(id=>id.startsWith("cover."));
-  return {title:"Tende",icon:"mdi:blinds-horizontal",
+  return {title:"Tende",icon:"mdi:awning-outline",
    entities:ids.length?ids.slice(0,3):[
-    {entity:"cover.tenda_soggiorno",name:"Tenda soggiorno"},
-    {entity:"cover.tenda_camera",name:"Tenda camera"},
-    {entity:"cover.tenda_studio",name:"Tenda studio"}],
+    {entity:"cover.tenda_balcone_soggiorno",name:"Tenda balcone soggiorno"},
+    {entity:"cover.tenda_balcone_camera",name:"Tenda balcone camera"},
+    {entity:"cover.tenda_balcone_studio",name:"Tenda balcone studio"}],
    show_group:true,show_estimated_note:false};
  }
  constructor(){super();this.attachShadow({mode:"open"});
@@ -1845,9 +1879,9 @@ class HabixCoverCard extends HTMLElement{
    .logo ha-icon{--mdc-icon-size:27px}
    .head h2{font-size:18px;line-height:1.2;margin:0}
    .head p{margin:2px 0 0;color:var(--secondary-text-color,#a8adb3);font-size:13px}
-   .group,.blind{background:var(--secondary-background-color,#232527);
-    border:1px solid var(--divider-color,rgba(255,255,255,.07));border-radius:14px}
-   .group{display:${showGroup?"flex":"none"};align-items:center;gap:12px;
+   .group{background:var(--secondary-background-color,#232527);
+    border:1px solid var(--divider-color,rgba(255,255,255,.07));border-radius:14px;
+    display:${showGroup?"flex":"none"};align-items:center;gap:12px;
     padding:12px;margin-bottom:12px}
    .group-main{min-width:0;flex:1}.group b{font-size:15px}
    .group small{display:block;color:var(--secondary-text-color,#a8adb3);
@@ -1857,53 +1891,86 @@ class HabixCoverCard extends HTMLElement{
     border:1px solid var(--divider-color,rgba(255,255,255,.1));
     background:#2b2d30;color:#fff;cursor:pointer;display:grid;place-items:center}
    .icon-btn ha-icon{--mdc-icon-size:23px}
-   .blinds{display:grid;grid-template-columns:1fr;gap:10px}
-   @container (min-width:560px){.blinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
-   @container (min-width:860px){.blinds{grid-template-columns:repeat(3,minmax(0,1fr))}}
-   .blind{padding:13px;min-width:0}
-   .row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+   .blinds{display:grid;grid-template-columns:1fr;gap:12px}
+   @container (min-width:620px){.blinds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+   @container (min-width:980px){.blinds{grid-template-columns:repeat(3,minmax(0,1fr))}}
+   .blind{container-type:inline-size;overflow:hidden;border-radius:18px;min-width:0;
+    background:var(--ha-card-background,var(--card-background-color,#1b1c1e));
+    border:1px solid var(--divider-color,rgba(255,255,255,.09))}
+   .hero{padding:20px;background:var(--secondary-background-color,#232527)}
+   .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
    .name-wrap{display:flex;gap:8px;min-width:0;align-items:flex-start}
    .name-wrap ha-icon{--mdc-icon-size:21px;color:var(--secondary-text-color,#a8adb3);
     margin-top:1px;flex:none}
-   .name{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
-   .state{color:var(--secondary-text-color,#a8adb3);font-size:13px;margin-top:2px}
-   .pct{font-size:22px;font-weight:800;min-width:58px;text-align:right;line-height:1.15}
-   .window{height:74px;border-radius:12px;position:relative;overflow:hidden;
-    margin:12px 0;border:1px solid var(--divider-color,rgba(255,255,255,.08));
-    background:linear-gradient(180deg,#31485a,#18242d)}
-   .sun{position:absolute;right:14px;bottom:12px;width:24px;height:24px;
-    border-radius:50%;background:#f5b301;opacity:.92}
-   .shade{position:absolute;left:0;right:0;top:0;
-    background:repeating-linear-gradient(180deg,#e8e2d6 0 7px,#cfc6b6 7px 9px);
-    transition:height .45s ease}
-   .rail{position:absolute;left:0;right:0;height:5px;background:#f5b301;
-    transition:top .45s ease}
-   .slider-wrap{display:none}
+   .name{font-size:19px;font-weight:750;letter-spacing:-.3px;line-height:1.2;
+    overflow-wrap:anywhere}
+   .state{font-size:12px;color:var(--secondary-text-color,#a8adb3);margin-top:4px;
+    line-height:1.35}
+   .pill{font-size:10px;font-weight:750;letter-spacing:.3px;padding:7px 10px;
+    border-radius:99px;background:rgba(111,168,187,.16);color:#8fc3d4;
+    white-space:nowrap;height:max-content;flex:none}
+   .pill.moving{background:rgba(245,179,1,.16);color:#f5b301}
+   .pill.unavailable{background:rgba(248,113,113,.14);color:#f87171}
+   .main{display:grid;grid-template-columns:190px minmax(0,1fr);
+    align-items:center;gap:18px;margin-top:14px}
+   .art{height:150px;display:grid;place-items:center;min-width:0}
+   .art svg{width:190px;max-width:100%;height:150px;display:block}
+   .pct{font-size:46px;font-weight:750;line-height:1;
+    font-variant-numeric:tabular-nums}
+   .pct small{font-size:18px;color:var(--secondary-text-color,#a8adb3)}
+   .extension-label{font-size:9.5px;letter-spacing:.12em;
+    color:var(--secondary-text-color,#a8adb3);margin-top:7px}
+   .details{display:grid;grid-template-columns:1fr;gap:9px;margin-top:16px}
+   .metric{background:var(--ha-card-background,var(--card-background-color,#1b1c1e));
+    border-radius:14px;padding:10px 12px;min-width:0}
+   .metric span{display:block;color:var(--secondary-text-color,#a8adb3);font-size:10px}
+   .metric strong{display:block;font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+   .chips{display:none;flex-wrap:wrap;gap:7px;padding:14px 18px 12px}
+   .chips.on{display:flex}
+   .chip{border:0;font-size:10px;border-radius:99px;padding:7px 10px;
+    background:var(--secondary-background-color,#232527);
+    color:var(--secondary-text-color,#a8adb3);cursor:pointer}
+   .chip.sel{background:#fff;color:#111;font-weight:750}
+   .chip:disabled{opacity:.38;cursor:default}
+   .slider-wrap{display:none;padding:2px 18px 14px}
    .slider-wrap.on{display:block}
-   input[type=range]{width:100%;accent-color:#f5b301;margin:0;cursor:pointer}
+   input[type=range]{width:100%;accent-color:#2f5f73;margin:0;cursor:pointer}
    input[type=range]:disabled{cursor:default;opacity:.45}
-   .presets{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px}
-   .presets button{height:36px;border-radius:999px;font-size:13px;padding:0 2px}
-   .controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
-   .controls button{height:44px;border-radius:12px;font-size:14px;font-weight:700;
-    display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}
-   .controls ha-icon{--mdc-icon-size:20px}
-   .btn{border:1px solid var(--divider-color,rgba(255,255,255,.1));
-    background:#2b2d30;color:#fff;cursor:pointer}
-   .btn:active:not(:disabled),.icon-btn:active:not(:disabled){transform:scale(.97)}
-   .btn:disabled,.icon-btn:disabled{opacity:.38;cursor:default}
-   .primary{background:linear-gradient(135deg,#1f4e5f,#2f4f74 55%,#4b3f6e);
-    border:0;color:#fff}
-   .preset.sel{border-color:#f5b301;background:rgba(245,179,1,.14)}
-   .feedback{min-height:17px;color:#f5b301;font-size:12px;margin-top:8px}
+   .slider-labels{display:flex;justify-content:space-between;
+    color:var(--secondary-text-color,#8d949b);font-size:11px;margin-top:5px}
+   .controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
+    padding:14px 18px 18px}
+   .chips.on + .slider-wrap.on + .controls{padding-top:0}
+   .controls button{border:0;border-radius:14px;padding:11px 6px;
+    background:var(--secondary-background-color,#232527);
+    color:var(--primary-text-color,#f5f5f5);font-size:12px;font-weight:650;
+    cursor:pointer;display:block}
+   .controls button span{display:block;font-size:19px;line-height:1.15;margin-bottom:4px}
+   .btn:active:not(:disabled),.icon-btn:active:not(:disabled),
+   .chip:active:not(:disabled){transform:scale(.97)}
+   .controls button:disabled,.icon-btn:disabled{opacity:.38;cursor:default}
+   .primary{background:linear-gradient(120deg,#1f4e5f,#2f4f74 55%,#4b3f6e)!important;
+    border:0!important;color:#fff!important}
+   .feedback{min-height:17px;color:#f5b301;font-size:12px;padding:0 18px 14px}
    .feedback:empty{display:none}
+   .group .feedback{padding:0;margin-top:6px}
    .note{color:var(--secondary-text-color,#8d949b);font-size:12px;
     line-height:1.45;margin:13px 2px 0}
+   @container (max-width:430px){
+    .main{grid-template-columns:168px minmax(0,1fr);gap:12px}
+    .art{height:136px}.art svg{width:168px;height:136px}
+    .pct{font-size:40px}.hero{padding:18px}
+   }
+   @container (max-width:350px){
+    .main{grid-template-columns:146px minmax(0,1fr);gap:10px}
+    .art{height:120px}.art svg{width:146px;height:120px}
+    .pct{font-size:36px}.name{font-size:17px}.pill{padding:6px 8px}
+   }
    @media(max-width:420px){ha-card{padding:13px}.group{align-items:flex-start}
     .actions{gap:6px}.icon-btn{width:41px;height:41px}}
   </style><ha-card><div class="cover-wrap">
    <div class="head">
-    <div class="logo"><ha-icon icon="${jgEsc(c.icon||"mdi:blinds-horizontal")}"></ha-icon></div>
+    <div class="logo"><ha-icon icon="${jgEsc(c.icon||"mdi:awning-outline")}"></ha-icon></div>
     <div><h2>${jgEsc(c.title||"Tende")}</h2><p data-role="subtitle"></p></div>
    </div>
    <section class="group" aria-label="Comando gruppo tende">
@@ -1922,24 +1989,37 @@ class HabixCoverCard extends HTMLElement{
    <div class="blinds">
    ${this._covers.map((item,i)=>`
     <article class="blind" data-index="${i}">
-     <div class="row">
-      <div class="name-wrap"><ha-icon data-role="icon"></ha-icon>
-       <div><div class="name" data-role="name"></div>
-       <div class="state" data-role="state"></div></div></div>
-      <div class="pct" data-role="pct"></div>
+     <div class="hero">
+      <div class="top">
+       <div class="name-wrap"><ha-icon data-role="icon"></ha-icon>
+        <div><div class="name" data-role="name"></div>
+        <div class="state" data-role="state"></div></div></div>
+       <div class="pill" data-role="pill"></div>
+      </div>
+      <div class="main">
+       <div class="art" data-role="art" aria-hidden="true"></div>
+       <div>
+        <div class="pct"><span data-role="pct"></span><small>%</small></div>
+        <div class="extension-label">ESTENSIONE</div>
+        <div class="details">
+         <div class="metric"><span>Stato</span>
+          <strong data-role="metric-state"></strong></div>
+         <div class="metric"><span>Aggiornato</span>
+          <strong data-role="updated"></strong></div>
+        </div>
+       </div>
+      </div>
      </div>
-     <div class="window" aria-hidden="true"><div class="sun"></div>
-      <div class="shade" data-role="shade"></div>
-      <div class="rail" data-role="rail"></div></div>
+     <div class="chips" data-role="chips">${[0,25,50,75,100].map(pos=>
+      `<button class="chip" data-preset="${pos}">${pos}%</button>`).join("")}</div>
      <div class="slider-wrap" data-role="slider-wrap">
-      <input type="range" min="0" max="100" step="5" data-role="slider">
-      <div class="presets">${[0,25,50,75,100].map(pos=>
-       `<button class="btn preset" data-preset="${pos}">${pos}%</button>`).join("")}</div>
+      <input type="range" min="0" max="100" step="1" data-role="slider">
+      <div class="slider-labels"><span>Chiusa</span><span>Aperta</span></div>
      </div>
      <div class="controls">
-      <button class="btn" data-action="close"><ha-icon icon="mdi:arrow-down"></ha-icon>Chiudi</button>
-      <button class="btn" data-action="stop"><ha-icon icon="mdi:stop"></ha-icon>Stop</button>
-      <button class="btn primary" data-action="open"><ha-icon icon="mdi:arrow-up"></ha-icon>Apri</button>
+      <button data-action="close"><span>▼</span>Chiudi</button>
+      <button data-action="stop"><span>■</span>Stop</button>
+      <button class="primary" data-action="open"><span>▲</span>Apri</button>
      </div>
      <div class="feedback" data-role="feedback"></div>
     </article>`).join("")}
@@ -2007,19 +2087,35 @@ class HabixCoverCard extends HTMLElement{
     ["unavailable","unknown"].includes(state.state);
    el.querySelector('[data-role="name"]').textContent=this._name(item);
    el.querySelector('[data-role="icon"]').setAttribute("icon",
-    item.icon||state?.attributes?.icon||"mdi:blinds-horizontal");
-   el.querySelector('[data-role="state"]').textContent=
-    draft!==undefined?`Aperta al ${draft}%`:jcCoverLabel(state);
+    item.icon||state?.attributes?.icon||"mdi:awning-outline");
+   const label=draft!==undefined?`Aperta al ${draft}%`:jcCoverLabel(state);
+   el.querySelector('[data-role="state"]').textContent=label+
+    (c.show_estimated_note&&!unavailableCover?" · posizione stimata":"");
    el.querySelector('[data-role="pct"]').textContent=
-    shown===null?"—":`${shown}%`;
+    shown===null?"—":String(shown);
+   const movingCover=["opening","closing"].includes(state?.state);
+   const pill=el.querySelector('[data-role="pill"]');
+   pill.textContent=unavailableCover?"● NON DISPONIBILE":
+    movingCover?"● IN MOVIMENTO":"● FERMA";
+   pill.classList.toggle("moving",movingCover);
+   pill.classList.toggle("unavailable",unavailableCover);
+   el.querySelector('[data-role="metric-state"]').textContent=
+    unavailableCover?"Non disponibile":
+    state?.state==="opening"?"In apertura":
+    state?.state==="closing"?"In chiusura":
+    shown===100?"Aperta":shown===0?"Chiusa":
+    shown!==null?"Aperta parzialmente":label;
+   el.querySelector('[data-role="updated"]').textContent=jcCoverUpdated(state);
    const visual=shown!==null?shown:
     state?.state==="open"||state?.state==="opening"?100:
     state?.state==="closed"||state?.state==="closing"?0:50;
-   const closedPct=100-visual;
-   el.querySelector('[data-role="shade"]').style.height=`${closedPct}%`;
-   el.querySelector('[data-role="rail"]').style.top=
-    `calc(${closedPct}% - 3px)`;
+   const art=el.querySelector('[data-role="art"]');
+   if(art.dataset.position!==String(visual)){
+    art.dataset.position=String(visual);
+    art.innerHTML=jcCoverArt(visual,i);
+   }
    const canPosition=jcCoverSupports(state,"set_position")&&pos!==null;
+   el.querySelector('[data-role="chips"]').classList.toggle("on",canPosition);
    const sliderWrap=el.querySelector('[data-role="slider-wrap"]');
    sliderWrap.classList.toggle("on",canPosition);
    const slider=el.querySelector('[data-role="slider"]');
@@ -2045,7 +2141,8 @@ class HabixCoverCard extends HTMLElement{
 }
 globalThis.HabixCoverCardHelpers={normalizeCovers:jcNormalizeCovers,
  coverPosition:jcCoverPosition,coverLabel:jcCoverLabel,
- coverSupports:jcCoverSupports,coverService:jcCoverService};
+ coverSupports:jcCoverSupports,coverService:jcCoverService,
+ coverArt:jcCoverArt,coverUpdated:jcCoverUpdated};
 
 
 function defineHabixCard(name,cls){try{if(!customElements.get(name))customElements.define(name,cls);}catch(e){}try{const legacy=name.replace(/^habix-/,"jarvis-");if(!customElements.get(legacy))customElements.define(legacy,class extends cls{});}catch(e){}}
@@ -2070,5 +2167,5 @@ window.customCards.push(
  {type:"habix-light-card",preview:true,name:"Habix Light",description:"Tile luce compatta, tocco on/off, pressione lunga modale colori"},
  {type:"habix-alarm-card",preview:true,name:"Habix Alarm",description:"Allarme compatto: tocco codice o impronta, pressione lunga dettaglio, nascosta ai non autorizzati"},
  {type:"habix-alarm-detail-card",preview:true,name:"Habix Alarm Detail",description:"Dettaglio allarme: partizioni, linee, guasti, eventi, nascosta ai non autorizzati"},
- {type:"habix-cover-card",preview:true,name:"Habix Cover",description:"Tende con gruppo, posizione, preset e comandi Apri/Stop/Chiudi"},
+ {type:"habix-cover-card",preview:true,name:"Habix Cover",description:"Tende da sole con gruppo, estensione, preset e comandi Apri/Stop/Chiudi"},
 );

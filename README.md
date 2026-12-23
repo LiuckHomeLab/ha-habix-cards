@@ -32,7 +32,7 @@ configurazione e annulla/ripeti.
 | `custom:habix-light-card` | Tile luce compatta; se la luce prevede colori, pressione lunga apre la modale con luminosità, temperatura bianco e ruota colori |
 | `custom:habix-alarm-card` | Allarme compatto: tocco = tastierino codice (pulsante impronta Habix Confirm a sinistra dello 0), pressione lunga = dettaglio; invisibile agli utenti non autorizzati |
 | `custom:habix-alarm-detail-card` | Dettaglio allarme autonomo in sola lettura: partizioni, linee, guasti, uscite ed eventi recenti |
-| `custom:habix-cover-card` | Tende/cover con gruppo, finestra illustrata, percentuale, cursore, preset e comandi Chiudi/Stop/Apri |
+| `custom:habix-cover-card` | Tende da sole/cover con gruppo, illustrazione frontale balcone, estensione, cursore, preset e comandi Chiudi/Stop/Apri |
 
 La lista della spesa non fa più parte di Habix Cards: è l'integrazione
 separata [Smart Basket](https://github.com/LiuckHomeLab/ha-smart-basket)
@@ -187,27 +187,31 @@ possono usare `grid_area` oppure `view_layout: {"grid-area": nome}`.
 ```yaml
 type: custom:habix-cover-card
 title: Tende
-icon: mdi:blinds-horizontal
+icon: mdi:awning-outline
 entities:
-  - entity: cover.tenda_soggiorno
-    name: Tenda soggiorno
-  - entity: cover.tenda_camera
-    name: Tenda camera
-  - entity: cover.tenda_studio
-    name: Tenda studio
+  - entity: cover.tenda_balcone_soggiorno
+    name: Tenda balcone soggiorno
+  - entity: cover.tenda_balcone_camera
+    name: Tenda balcone camera
+  - entity: cover.tenda_balcone_studio
+    name: Tenda balcone studio
 # group_entity: cover.tutte_le_tende  # opzionale
 group_name: Tutte le tende
 show_group: true
 show_estimated_note: true
 ```
 
+L'illustrazione frontale segue l'estensione: a 0% il telo è raccolto nel
+rullo, a 100% il bordo arriva fino alla ringhiera, disegnata dietro al telo.
 Senza `group_entity`, i comandi di gruppo vengono inviati a tutte le cover
 in `entities`. Se `group_entity` è presente, vengono inviati solo a quel
 gruppo cover. Cursore e preset compaiono solo quando l'entità supporta
 `set_cover_position` ed espone `current_position`; comandi non supportati o
 entità non disponibili restano disabilitati. `show_estimated_note: true`
 mostra l'avviso per sistemi come Somfy RTS, dove la percentuale è stimata
-dai tempi di movimento e non comunicata dalla tenda.
+dai tempi di movimento e non comunicata dalla tenda. La metrica
+«Aggiornato» usa l'ultimo cambio stato reale dell'entità; la card non
+inventa un ultimo comando quando Home Assistant non lo espone.
 
 ## Note e limiti
 

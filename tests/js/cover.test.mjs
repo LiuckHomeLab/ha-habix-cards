@@ -53,3 +53,24 @@ test("supported_features e servizi cover corretti", () => {
     { domain: "cover", service: "set_cover_position",
       data: { entity_id: "cover.a", position: 65 } });
 });
+
+test("illustrazione tenda da sole: ringhiera dietro, niente bracci", () => {
+  const closed = C.coverArt(0, 0);
+  const open = C.coverArt(100, 1);
+  assert.match(closed, /M24 134h172/);
+  assert.doesNotMatch(closed, /url\(#fabric0\)/);
+  assert.match(open, /L14\.0 134\.0/);
+  assert.ok(open.indexOf("M24 134h172") < open.indexOf("url(#fabric1)"));
+  assert.doesNotMatch(open, /bracci|arm/i);
+});
+
+test("aggiornato usa last_changed reale", () => {
+  assert.equal(C.coverUpdated({ last_changed: "2026-12-23T11:45:00.000Z" })
+    .length, 5);
+  assert.equal(C.coverUpdated({}), "—");
+});
+
+test("current_position assente non diventa 0%", () => {
+  assert.equal(C.coverPosition(state("unavailable", null)), null);
+  assert.equal(C.coverPosition({ state: "open", attributes: {} }), null);
+});
