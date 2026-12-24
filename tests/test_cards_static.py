@@ -78,12 +78,41 @@ class CardsStaticTest(unittest.TestCase):
                      ".habix-accent .scene .ic{border:0;color:#fff;"
                      "background:var(--fg);",
                      ".habix-accent .scenes{background:#202124;",
-                     ".habix-accent .big{background:rgba(${rgb},.55);color:#fff}"]:
+                     # Stanze B attenuate (render stati/stanze): nome
+                     # bianco, temperatura/icona in tinta chiara derivata
+                     # dal colore stanza, cerchio sobrio alpha .38-.42,
+                     # geometria classica invariata.
+                     "JC_HABIX_ROOM_TINTS",
+                     'red:    ["#d99aa1", "#f0c6cb", ".38"]',
+                     'yellow: ["#9fc3dd", "#c7dfef", ".42"]',
+                     'purple: ["#c4b7e6", "#ddd4f5", ".42"]',
+                     ".habix-accent b{color:#f5f5f5}",
+                     ".habix-accent .temp{color:${tempTint};opacity:1}",
+                     ".habix-accent .big{background:rgba(${rgb},${bigAlpha});"
+                     "color:${iconTint}}",
+                     ".habix-accent .sub.on{background:var(--fg);color:#fff}",
+                     # Geometria stanza classica invariata.
+                     "aspect-ratio:1/1;min-height:132px",
+                     ".room{padding:16px 52px 16px 16px;"]:
             self.assertIn(text, home)
         self.assertNotIn("linear-gradient(135deg,#1f6f7a", home)
-        self.assertIn(".habix-accent .shield{width:56px;height:56px;"
-                      "border-radius:14px;", generic)
-        self.assertIn('armed?"#8f3d46":"#1f6f63"', generic)
+        self.assertNotIn("rgba(${rgb},.55)", home)
+        # Allarme B: tile 48x48 raggio 14, icona 28, colori di stato,
+        # testi a capo non tagliati; classic (40px/ellipsis) invariato.
+        self.assertIn(".habix-accent .shield{width:48px;height:48px;"
+                      "flex:0 0 48px;border-radius:14px;", generic)
+        self.assertIn(".habix-accent .shield ha-icon{--mdc-icon-size:28px}",
+                      generic)
+        self.assertIn('s?.state==="triggered"?"#c62828":armed?"#8f3d46"'
+                      ':"#1f6f63"', generic)
+        self.assertIn(".habix-accent .name{font-size:14px;"
+                      "white-space:normal;", generic)
+        self.assertIn(".habix-accent .detail{font-size:12.5px;", generic)
+        self.assertIn("overflow-wrap:anywhere}", generic)
+        self.assertIn(".shield{width:40px;height:40px;", generic)
+        self.assertIn("mdi:shield-off-outline", generic)
+        self.assertIn("mdi:shield-lock", generic)
+        self.assertIn("mdi:shield-alert", generic)
         self.assertNotIn("linear-gradient(135deg,#1f6f7a", generic)
         self.assertIn("Habix B (cerchi pieni sobri)",
                       files["habix-editors.js"])

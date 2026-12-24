@@ -44,6 +44,21 @@ function jcHabixDot(button, state){
   return JC_HABIX_DOTS.grey;
 }
 const jcHabixColor = (name) => JC_HABIX_COLORS[name] || JC_HABIX_COLORS.grey;
+// Stanze Habix B (render approvato): stessa geometria classica, solo
+// colori attenuati — [tinta temperatura, tinta icona grande, alpha cerchio]
+// derivate dal colore stanza; nome bianco, icona mai bianca piena.
+const JC_HABIX_ROOM_TINTS = {
+  red:    ["#d99aa1", "#f0c6cb", ".38"],
+  yellow: ["#9fc3dd", "#c7dfef", ".42"],
+  blue:   ["#9fc3dd", "#c7dfef", ".42"],
+  purple: ["#c4b7e6", "#ddd4f5", ".42"],
+  green:  ["#8fc7bc", "#c2e6de", ".42"],
+  amber:  ["#dcb27a", "#f0d9b5", ".40"],
+  orange: ["#dcb27a", "#f0d9b5", ".40"],
+  pink:   ["#cfa9c6", "#e8d3e3", ".42"],
+  grey:   ["#aebbc4", "#d3dde3", ".40"],
+  gray:   ["#aebbc4", "#d3dde3", ".40"],
+};
 const jcEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const jcNum = (v) => typeof v === "number" ? v.toLocaleString("it-IT",{maximumFractionDigits:1}) : v;
 function jcStubEntity(hass, domains, fallback){
@@ -556,6 +571,8 @@ class HabixRoomCard extends HTMLElement {
     this._sig = sig;
     const habix = c.accent_style === "habix";
     const [rgb, fg] = habix ? jcHabixColor(c.color) : jcColor(c.color);
+    const [tempTint, iconTint, bigAlpha] =
+      JC_HABIX_ROOM_TINTS[c.color] || JC_HABIX_ROOM_TINTS.grey;
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
       ha-card{margin:5px;width:calc(100% - 10px);height:auto;cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden;container-type:inline-size}
       .room{padding:16px 52px 16px 16px;height:100%;box-sizing:border-box;position:relative}
@@ -570,8 +587,8 @@ class HabixRoomCard extends HTMLElement {
       .sub.on{background:rgba(var(--rgb),.22);color:var(--fg)}
       .sub.pressing{outline:3px solid #fbbf24;outline-offset:2px;transform:scale(.94)}
       .habix-accent b{color:#f5f5f5}
-      .habix-accent .temp{color:#a8adb3;opacity:1}
-      .habix-accent .big{background:rgba(${rgb},.55);color:#fff}
+      .habix-accent .temp{color:${tempTint};opacity:1}
+      .habix-accent .big{background:rgba(${rgb},${bigAlpha});color:${iconTint}}
       .habix-accent .sub.on{background:var(--fg);color:#fff}
       .sub{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
     </style>

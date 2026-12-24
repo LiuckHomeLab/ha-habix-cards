@@ -1431,9 +1431,13 @@ class HabixAlarmCard extends HTMLElement{
     padding-top:10px;border-top:1px solid var(--divider-color,rgba(255,255,255,.09));text-align:center}
    .hint b{color:var(--primary-text-color,#f5f5f5)}
    .shield{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"width:48px;height:48px;background:#ef5350;color:#fff;border-radius:50%":""}}
-   .habix-accent .shield{width:56px;height:56px;border-radius:14px;box-sizing:border-box;
+   .habix-accent .shield{width:48px;height:48px;flex:0 0 48px;border-radius:14px;box-sizing:border-box;
     border:0;color:#fff;background:${s?.state==="triggered"?"#c62828":armed?"#8f3d46":"#1f6f63"}}
-   .habix-accent .shield ha-icon{--mdc-icon-size:30px}
+   .habix-accent .shield ha-icon{--mdc-icon-size:28px}
+   .habix-accent .name{font-size:14px;white-space:normal;overflow:visible;
+    text-overflow:clip;overflow-wrap:anywhere}
+   .habix-accent .detail{font-size:12.5px;margin-top:2px;white-space:normal;
+    overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
    .habix-accent .toggle.arm{background:rgba(143,61,70,.28)}
    .habix-accent .toggle.disarm{background:rgba(31,111,99,.28)}
    .shield ha-icon{--mdc-icon-size:${s?.state==="triggered"?"30px":"40px"}}

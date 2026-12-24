@@ -62,6 +62,25 @@ def _card(name: str, tag: str, config: dict, states: dict,
             "states": states, **extra}
 
 
+def _alarm_habix(name: str, state: str, width: int = 420) -> dict:
+    # Render «Home B · stati e Stanze»: tile 48x48, dettaglio partizioni
+    # e linee come in plancia reale (testo non tagliato su mobile).
+    armed = state != "disarmed"
+    return _card(name, "habix-alarm-card",
+                 {"entity": "alarm_control_panel.allarme_casa",
+                  "name": "Allarme", "accent_style": "habix"},
+                 {"alarm_control_panel.allarme_casa": {
+                     "state": state, "attributes": {
+                         "friendly_name": "Allarme casa",
+                         "default_admins": True,
+                         "partitions": [
+                             {"number": n, "armed": armed}
+                             for n in (1, 2, 13)],
+                         "lines_total": 8, "lines_open": 0}}},
+                 width=width)
+
+
+
 CARD_SCENARIOS = [
     *[_cover_scenario(kind, pos)
       for kind in ("awning", "shutter") for pos in (0, 65, 100)],
@@ -144,13 +163,10 @@ CARD_SCENARIOS = [
                "friendly_name": "Casa"}}},
           width=390,
           ws={"reminder_hub/my_pending_count": {"count": 2}}),
-    _card("alarm-habix-b", "habix-alarm-card",
-          {"entity": "alarm_control_panel.allarme_casa",
-           "name": "Allarme", "accent_style": "habix"},
-          {"alarm_control_panel.allarme_casa": {
-              "state": "disarmed", "attributes": {
-                  "friendly_name": "Allarme casa",
-                  "default_admins": True}}}),
+    _alarm_habix("alarm-habix-b", "disarmed"),
+    _alarm_habix("alarm-habix-b-armato", "armed_away"),
+    _alarm_habix("alarm-habix-b-allarme", "triggered"),
+    _alarm_habix("alarm-habix-b-mobile", "armed_away", width=390),
     _card("person-habix-b", "habix-person-card",
           {"entity": "person.mario", "accent_style": "habix"},
           {"person.mario": {"state": "home", "attributes": {
@@ -184,6 +200,29 @@ CARD_SCENARIOS = [
            "media_player.tv": {"state": "off", "attributes": {
                "friendly_name": "TV"}}},
           width=240),
+    # Stanze B del render su PC (Cucina rossa) e mobile (Camera viola);
+    # Soggiorno blu è room-habix-b qui sopra. Niente grid-card: nell'harness
+    # le unità cqw dell'icona stanza si risolvono sul contenitore grid.
+    _card("stanza-habix-b-cucina-pc", "habix-room-card",
+          {"name": "Cucina", "icon": "mdi:fire", "color": "red",
+           "accent_style": "habix", "entity": "climate.cucina",
+           "sub_entities": [{"entity_id": "switch.albero",
+                             "icon": "mdi:leaf", "color": "green"}]},
+          {"climate.cucina": {"state": "heat", "attributes": {
+               "friendly_name": "Cucina", "current_temperature": 21.3}},
+           "switch.albero": {"state": "on", "attributes": {
+               "friendly_name": "Albero"}}},
+          width=280),
+    _card("stanza-habix-b-camera-mobile", "habix-room-card",
+          {"name": "Camera GL", "icon": "mdi:bed", "color": "purple",
+           "accent_style": "habix", "entity": "climate.camera",
+           "sub_entities": [{"entity_id": "light.comodino",
+                             "color": "yellow"}]},
+          {"climate.camera": {"state": "heat", "attributes": {
+               "friendly_name": "Camera", "current_temperature": 19.8}},
+           "light.comodino": {"state": "off", "attributes": {
+               "friendly_name": "Comodino"}}},
+          width=195),
     _card("person-casa", "habix-person-card",
           {"entity": "person.mario"},
           {"person.mario": {"state": "home", "attributes": {

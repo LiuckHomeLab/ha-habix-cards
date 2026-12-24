@@ -16,7 +16,25 @@
       "approved": "2026-12-24",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
-      "sha256": "1c35bdc6d1ab01b84a1c68599f5330a01c44b75691d52fc18016ea8bf212774b"
+      "sha256": "bb424b2f0adb932b3ab00048065645e33a21ae7b439939c82a6628991d20377d"
+    },
+    "alarm-habix-b-allarme": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "0d67deddb90c19ad4fc120c1b68376e01f467b323600ae412e40ab698b3c7660"
+    },
+    "alarm-habix-b-armato": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "873cca164fd8dfcd3c9edba18fcfaf1c5bb55af497b703e02affca5242c372de"
+    },
+    "alarm-habix-b-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "4189ec77e094976a5e5bfd61d1b9401d35d8bf68711dcf1e0646805e72610866"
     },
     "chips": {
       "approved": "2026-12-23",
@@ -136,13 +154,25 @@
       "approved": "2026-12-24",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
-      "sha256": "60e1171ec46b641737812f8cc27b9bdcc381713264cc9a711fdf1b260ac0c00b"
+      "sha256": "37cf353160b61d2e3e15ec23afb7a50fe4e08727d70eb94ea8d5505de9cdfc15"
     },
     "room-soggiorno": {
       "approved": "2026-12-23",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
       "sha256": "fa5e99841a717ae21dcc9796d52b9702b6bdb952fdd9122b9cde93ac5e03f70f"
+    },
+    "stanza-habix-b-camera-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "969cee3cf1a62a0ad5c312c77e90d6eed1522f766af4c82a6c06b95eb725ee4d"
+    },
+    "stanza-habix-b-cucina-pc": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "d23a33e632773d73dc6f960344c97c2a334b9790d7d9d23536b57e0e1b3f42fe"
     },
     "status-clima": {
       "approved": "2026-12-23",
