@@ -60,10 +60,17 @@ class CardsStaticTest(unittest.TestCase):
     def test_habix_accent_style_opt_in(self):
         files = _all_js()
         joined = "\n".join(files.values())
-        self.assertIn('accent_style === "habix"', joined)
-        self.assertIn('accent_style==="habix"', joined)
+        # Risoluzione condivisa: esplicito > variabile tema > nome tema
+        # > classico, identica in home e generic (allarme).
+        for text in ["jcAccentStyle", "jgAccentStyle",
+                     "--habix-accent-style", "habix neutra",
+                     "habix colorata", 'explicit === "habix"',
+                     'explicit==="habix"', "hass?.themes?.theme"]:
+            self.assertIn(text, joined)
         self.assertIn("JC_HABIX_COLORS", joined)
-        self.assertIn("Habix B (cerchi pieni sobri)", files["habix-editors.js"])
+        for label in ["Automatico (tema)", "Neutra", "Colorata", "Classico"]:
+            self.assertIn(label, files["habix-editors.js"])
+        self.assertEqual(files["habix-editors.js"].count("jeAccentField(),"), 5)
         self.assertIn("overflow-wrap:normal;word-break:normal;hyphens:none", joined)
         # Parità render B esatto: cerchi pieni distinti, icone bianche,
         # punto stato, tile Allarme quadrata piena. Niente gradiente
@@ -77,7 +84,21 @@ class CardsStaticTest(unittest.TestCase):
                      "jcHabixDot", 'class="dot"',
                      ".habix-accent .scene .ic{border:0;color:#fff;"
                      "background:var(--fg);",
-                     ".habix-accent .scenes{background:#202124;",
+                     ".habix-accent .scenes,.habix-neutra .scenes{",
+                     "var(--habix-scene-panel-background,#202124)",
+                     # Variante A neutra welcome/stanza/persona/titolo.
+                     ".habix-neutra .scene .ic{border:0;",
+                     "var(--habix-tile-background,#232527)",
+                     "var(--habix-tile-icon-color,#d7dade)",
+                     ".habix-neutra .scene .bdg{",
+                     "var(--habix-badge-background,#3a3d40)",
+                     ".habix-neutra b{color:var(--primary-text-color,#f5f5f5)}",
+                     ".habix-neutra .temp{color:var(--secondary-text-color,#a8adb3);opacity:1}",
+                     ".habix-neutra .big{background:rgba(120,128,136,.28);",
+                     ".habix-neutra .avatar{border:2px solid "
+                     "var(--habix-person-border-color,#3a3d40);",
+                     ".t.habix-neutra{border-left:3px solid "
+                     "var(--habix-title-border-color,#3a3d40);",
                      # Stanze B attenuate (render stati/stanze): nome
                      # bianco, temperatura/icona in tinta chiara derivata
                      # dal colore stanza, cerchio sobrio alpha .38-.42,
@@ -87,9 +108,11 @@ class CardsStaticTest(unittest.TestCase):
                      'yellow: ["#9fc3dd", "#c7dfef", ".42"]',
                      'purple: ["#c4b7e6", "#ddd4f5", ".42"]',
                      ".habix-accent b{color:#f5f5f5}",
-                     ".habix-accent .temp{color:${tempTint};opacity:1}",
-                     ".habix-accent .big{background:rgba(${rgb},${bigAlpha});"
-                     "color:${iconTint}}",
+                     ".habix-accent .temp{color:var(--habix-room-temp-color,"
+                     "${tempTint});opacity:1}",
+                     ".habix-accent .big{background:"
+                     "var(--habix-room-circle-background,"
+                     "rgba(${rgb},${bigAlpha}));",
                      ".habix-accent .sub.on{background:var(--fg);color:#fff}",
                      # Geometria stanza classica invariata.
                      "aspect-ratio:1/1;min-height:132px",
@@ -99,23 +122,57 @@ class CardsStaticTest(unittest.TestCase):
         self.assertNotIn("rgba(${rgb},.55)", home)
         # Allarme B: tile 48x48 raggio 14, icona 28, colori di stato,
         # testi a capo non tagliati; classic (40px/ellipsis) invariato.
-        self.assertIn(".habix-accent .shield{width:48px;height:48px;"
-                      "flex:0 0 48px;border-radius:14px;", generic)
-        self.assertIn(".habix-accent .shield ha-icon{--mdc-icon-size:28px}",
+        self.assertIn(".habix-accent .shield,.habix-neutra .shield{"
+                      "width:48px;height:48px;flex:0 0 48px;"
+                      "border-radius:14px;", generic)
+        self.assertIn(".habix-neutra .shield{color:"
+                      "var(--habix-tile-icon-color,#d7dade);", generic)
+        self.assertIn("background:var(--habix-tile-background,#232527)}",
+                      generic)
+        self.assertIn(".habix-accent .shield ha-icon,"
+                      ".habix-neutra .shield ha-icon{--mdc-icon-size:28px}",
                       generic)
         self.assertIn('s?.state==="triggered"?"#c62828":armed?"#8f3d46"'
                       ':"#1f6f63"', generic)
-        self.assertIn(".habix-accent .name{font-size:14px;"
-                      "white-space:normal;", generic)
-        self.assertIn(".habix-accent .detail{font-size:12.5px;", generic)
+        self.assertIn(".habix-accent .name,.habix-neutra .name{"
+                      "font-size:14px;white-space:normal;", generic)
+        self.assertIn(".habix-accent .detail,.habix-neutra .detail{"
+                      "font-size:12.5px;", generic)
         self.assertIn("overflow-wrap:anywhere}", generic)
         self.assertIn(".shield{width:40px;height:40px;", generic)
         self.assertIn("mdi:shield-off-outline", generic)
         self.assertIn("mdi:shield-lock", generic)
         self.assertIn("mdi:shield-alert", generic)
         self.assertNotIn("linear-gradient(135deg,#1f6f7a", generic)
-        self.assertIn("Habix B (cerchi pieni sobri)",
-                      files["habix-editors.js"])
+        self.assertNotIn("Habix B (cerchi pieni sobri)",
+                         files["habix-editors.js"])
+    def test_habix_themes_file_and_readme(self):
+        themes = (_ROOT / "themes" / "habix.yaml").read_text()
+        for text in ["Habix Neutra:", "Habix Colorata:", "modes:",
+                     'habix-accent-style: "neutra"',
+                     'habix-accent-style: "colorata"',
+                     'primary-background-color: "#101112"',
+                     'card-background-color: "#1B1C1E"',
+                     'secondary-background-color: "#232527"',
+                     'primary-text-color: "#F5F5F5"',
+                     'secondary-text-color: "#A8ADB3"',
+                     "sidebar-background-color:",
+                     "app-header-background-color:",
+                     "state-icon-color:", "habix-tile-background:",
+                     "habix-scene-panel-background:"]:
+            self.assertIn(text, themes)
+        # Ogni tema ha dark e light, ognuno con il proprio accent-style.
+        self.assertEqual(themes.count("    dark:"), 2)
+        self.assertEqual(themes.count("    light:"), 2)
+        self.assertEqual(themes.count('habix-accent-style: "neutra"'), 2)
+        self.assertEqual(themes.count('habix-accent-style: "colorata"'), 2)
+        readme = (_ROOT / "README.md").read_text()
+        for text in ["themes/habix.yaml", "/config/themes/habix.yaml",
+                     "include_dir_merge_named themes",
+                     "frontend.reload_themes", "accent_style",
+                     "Automatico (tema)"]:
+            self.assertIn(text, readme)
+
     def test_grid_container_breakpoints(self):
         files = _all_js()
         generic = files["habix-generic-cards.js"]

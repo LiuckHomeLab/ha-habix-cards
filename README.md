@@ -56,6 +56,70 @@ Le card compaiono nel selettore con nome **Habix …**. I vecchi tipi
 non si rompono; il dominio tecnico dell'integrazione resta `jarvis_cards`
 per compatibilità (nessuna reinstallazione).
 
+## Temi Habix (Neutra / Colorata)
+
+Nel repo, in [`themes/habix.yaml`](themes/habix.yaml), ci sono due temi
+Home Assistant pronti, con modalità scura e chiara:
+
+- **Habix Neutra** (A): base neutra `#101112` / card `#1B1C1E` / tile
+  `#232527`, testo `#F5F5F5` / `#A8ADB3`, tile e cerchi grigi con icone
+  chiare e badge neutri.
+- **Habix Colorata** (B): stessa base, ma cerchi e tile colorati sobri
+  (petrolio, blu, viola, ambra, bordeaux) con icone bianche e punto di
+  stato; le stanze tengono la geometria classica con colori attenuati.
+
+Installazione:
+
+1. Copia `themes/habix.yaml` in `/config/themes/habix.yaml`.
+2. In `configuration.yaml` aggiungi (se `frontend:` esiste già, aggiungi
+   solo la riga `themes:` sotto di esso):
+
+   ```yaml
+   frontend:
+     themes: !include_dir_merge_named themes
+   ```
+
+3. Se è la prima volta che aggiungi la chiave `themes`, riavvia Home
+   Assistant. Per gli aggiornamenti successivi del file basta il
+   servizio/azione **`frontend.reload_themes`**
+   (Strumenti per sviluppatori → Azioni).
+4. Scegli **Habix Neutra** o **Habix Colorata** dal profilo utente
+   (Profilo → Tema), oppure per singola vista (modifica vista → Tema):
+   il tema di vista vale solo per quella plancia.
+
+### `accent_style`: automatico dal tema, override per card
+
+Welcome, Stanza, Persona, Titolo e Allarme leggono lo stile così:
+
+| `accent_style` | Risultato |
+|---|---|
+| assente oppure `auto` | Segue il tema: variabile `--habix-accent-style` (`neutra`/`colorata`) dei temi qui sopra, in fallback il nome tema `Habix Neutra` / `Habix Colorata`. Senza un tema Habix resta l'aspetto **classico** invariato. |
+| `neutra` | Variante A, anche con tema Colorata o nessun tema Habix. |
+| `colorata` | Variante B, anche con tema Neutra o nessun tema Habix. |
+| `habix` | Vecchio nome della variante B: continua a funzionare come `colorata` (l'editor lo mostra e lo salva come `colorata`). |
+| `classic` | Aspetto classico, anche con un tema Habix attivo. |
+
+L'editor visivo offre le stesse scelte come **Automatico (tema) /
+Neutra / Colorata / Classico**. Cambiando tema (profilo o vista) le card
+in automatico si ridisegnano da sole, titolo compreso; quelle con
+override esplicito non cambiano. Esempio: tema Habix Colorata ovunque,
+ma una stanza neutra e il titolo classico:
+
+```yaml
+type: custom:habix-room-card
+name: Studio
+accent_style: neutra
+# …
+```
+
+I temi espongono anche variabili `habix-*` riusabili nelle proprie card
+(`--habix-tile-background`, `--habix-tile-icon-color`,
+`--habix-badge-background`, `--habix-scene-panel-background`,
+`--habix-gradient-start/mid/end`, `--habix-room-temp-color`,
+`--habix-accent-petrol/blue/violet/
+amber/bordeaux`): modificandole nel proprio tema si ritoccano tile,
+badge, pannello Scene e bordo titolo senza toccare le card.
+
 ## Esempi
 
 Welcome con scene e badge personale (il badge websocket deve restituire
@@ -63,7 +127,7 @@ Welcome con scene e badge personale (il badge websocket deve restituire
 
 ```yaml
 type: custom:habix-welcome-card
-accent_style: habix # opzionale: cerchi pieni sobri Habix B; senza, classico
+accent_style: colorata # opzionale, vedi «Temi Habix»; senza, segue il tema
 name: Mario
 weather_entity: weather.casa
 buttons:

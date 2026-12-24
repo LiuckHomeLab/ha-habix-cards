@@ -59,6 +59,38 @@ const JC_HABIX_ROOM_TINTS = {
   grey:   ["#aebbc4", "#d3dde3", ".40"],
   gray:   ["#aebbc4", "#d3dde3", ".40"],
 };
+// Risoluzione stile accenti condivisa (stessa logica in
+// habix-generic-cards.js per la card Allarme):
+// 1) accent_style esplicito vince: "habix"/"colorata" = B colorata,
+//    "neutra" = A neutra, "classic" = classico;
+// 2) assente o "auto": variabile CSS --habix-accent-style del tema
+//    (neutra/colorata), letta sull'host così vale anche il tema
+//    impostato solo sulla vista;
+// 3) fallback nome tema hass.themes.theme ("Habix Neutra"/"Habix
+//    Colorata"); senza tema Habix resta il classico invariato.
+function jcAccentStyle(host, config, hass){
+  const explicit = String(config?.accent_style ?? "").trim().toLowerCase();
+  if(explicit === "habix" || explicit === "colorata") return "colorata";
+  if(explicit === "neutra") return "neutra";
+  if(explicit === "classic") return "classic";
+  if(explicit && explicit !== "auto") return "classic";
+  try{
+    if(host && typeof getComputedStyle === "function"){
+      const fromTheme = String(getComputedStyle(host)
+        .getPropertyValue("--habix-accent-style") || "")
+        .trim().toLowerCase().replace(/^["']|["']$/g, "");
+      if(fromTheme === "neutra") return "neutra";
+      if(fromTheme === "colorata" || fromTheme === "habix") return "colorata";
+    }
+  }catch(e){ /* host non ancora connesso: si passa al nome tema */ }
+  const themeName = String(hass?.themes?.theme || "").trim().toLowerCase()
+    .replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  if(themeName === "habix neutra") return "neutra";
+  if(themeName === "habix colorata") return "colorata";
+  return "classic";
+}
+const jcAccentClass = (style) => style === "colorata" ? " habix-accent"
+  : style === "neutra" ? " habix-neutra" : "";
 const jcEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const jcNum = (v) => typeof v === "number" ? v.toLocaleString("it-IT",{maximumFractionDigits:1}) : v;
 function jcStubEntity(hass, domains, fallback){
@@ -328,12 +360,14 @@ class HabixWelcomeCard extends HTMLElement {
     }
     const name = over.name || b.name || "";
     const icon = over.icon || b.icon || "mdi:gesture-tap-button";
-    const [rgb, fg] = this._config.accent_style === "habix"
+    const accentStyle = this._accentStyle ||
+      jcAccentStyle(this, this._config, this._hass);
+    const [rgb, fg] = accentStyle === "colorata"
       ? jcHabixColor(over.color || b.color) : jcColor(over.color || b.color);
     const badgeVal = b.badge_ws ? this._badgeWs?.[b.badge_ws] : (b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null);
     const badge = badgeVal != null && !["unknown","unavailable",""].includes(String(badgeVal)) && !(b.badge_ws && String(badgeVal)==="0")
       ? `<span class="bdg">${jcEsc(badgeVal)}</span>` : "";
-    const dot = this._config.accent_style === "habix" ? jcHabixDot(b, st) : null;
+    const dot = accentStyle !== "classic" ? jcHabixDot(b, st) : null;
     return `<button class="scene${fb?.phase === "pending" ? " pending" : ""}" data-entity="${jcEsc(b.entity_id || "")}" aria-live="polite" style="--rgb:${rgb};--fg:${fg}">
       <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon>${badge}${dot ? `<span class="dot" style="background:${jcEsc(dot)}"></span>` : ""}</span>
       <span class="nm">${jcEsc(name).replace(/\\n/g,"<br>")}</span></button>`;
@@ -344,7 +378,9 @@ class HabixWelcomeCard extends HTMLElement {
     const c0 = this._config;
     const wx = this._hass?.states[c0.weather_entity];
     const now = new Date();
-    const sig = jcSig([c0,
+    const accentStyle = jcAccentStyle(this, c0, this._hass);
+    this._accentStyle = accentStyle;
+    const sig = jcSig([c0, accentStyle,
       wx ? [wx.state, wx.attributes?.temperature] : null,
       c0.collapse_entity ? this._hass?.states[c0.collapse_entity]?.state : null,
       (c0.buttons || []).map((b) => [
@@ -388,26 +424,42 @@ class HabixWelcomeCard extends HTMLElement {
       .scene .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#fbbf24;color:#111;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
       .scene .nm{display:block;width:100%;min-height:2.5em;line-height:1.25;white-space:normal;
         overflow-wrap:normal;word-break:normal;hyphens:none;font-size:clamp(10.5px,3cqw,12px);letter-spacing:-.01em}
-      .habix-accent .top{grid-template-columns:40px 1fr}
-      .habix-accent .top>span:last-child{display:none}
-      .habix-accent .date{justify-self:end;background:#232527;color:#d7dade}
-      .habix-accent .date ha-icon{color:#a8adb3}
-      .habix-accent .scene-label{background:#202124;border-radius:18px 18px 0 0;
+      .habix-accent .top,.habix-neutra .top{grid-template-columns:40px 1fr}
+      .habix-accent .top>span:last-child,.habix-neutra .top>span:last-child{display:none}
+      .habix-accent .date,.habix-neutra .date{justify-self:end;
+        background:var(--habix-tile-background,#232527);
+        color:var(--habix-tile-icon-color,#d7dade)}
+      .habix-accent .date ha-icon,.habix-neutra .date ha-icon{color:#a8adb3}
+      .habix-accent .scene-label,.habix-neutra .scene-label{
+        background:var(--habix-scene-panel-background,#202124);
+        border-radius:18px 18px 0 0;
         margin:0;padding:14px 16px 10px;font-size:13px;letter-spacing:.08em;
-        text-transform:uppercase;color:#d7dade}
-      .habix-accent .scenes{background:#202124;border-radius:0 0 18px 18px;
-        padding:2px 12px 14px}
+        text-transform:uppercase;color:var(--habix-scene-label-color,#d7dade)}
+      .habix-accent .scenes,.habix-neutra .scenes{
+        background:var(--habix-scene-panel-background,#202124);
+        border-radius:0 0 18px 18px;padding:2px 12px 14px}
       .habix-accent .scene .ic{border:0;color:#fff;background:var(--fg);
         box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
-      .habix-accent .scene .dot{position:absolute;right:0;bottom:0;width:11px;height:11px;
-        border-radius:50%;border:2px solid #202124;box-sizing:border-box}
+      .habix-neutra .scene .ic{border:0;
+        color:var(--habix-tile-icon-color,#d7dade);
+        background:var(--habix-tile-background,#232527);
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+      .habix-accent .scene .dot,.habix-neutra .scene .dot{position:absolute;
+        right:0;bottom:0;width:11px;height:11px;border-radius:50%;
+        border:2px solid var(--habix-scene-panel-background,#202124);
+        box-sizing:border-box}
       .habix-accent .scene .bdg{background:#f5b301;color:#17130a;
         border:2px solid #fff;box-shadow:none}
+      .habix-neutra .scene .bdg{
+        background:var(--habix-badge-background,#3a3d40);
+        color:var(--habix-badge-color,#f5f5f5);
+        border:2px solid var(--habix-scene-panel-background,#202124);
+        box-shadow:none}
       .scene.pending .ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;
         border:3px solid rgba(255,255,255,.18);border-top-color:#fff;animation:jc-spin .8s linear infinite}
       @keyframes jc-spin{to{transform:rotate(360deg)}}
     </style>
-    <ha-card><div class="wrap${c.accent_style === "habix" ? " habix-accent" : ""}">
+    <ha-card><div class="wrap${jcAccentClass(accentStyle)}">
       <div class="top">
         ${c.collapse_entity ? `<button class="chev ${collapsed ? "closed" : ""}" id="chev" aria-label="Mostra o nascondi scene"><ha-icon icon="mdi:chevron-up"></ha-icon></button>` : "<span></span>"}
         ${this._dateChip()}<span></span>
@@ -541,7 +593,9 @@ class HabixRoomCard extends HTMLElement {
   _sub(sub){
     const s = this._hass?.states[sub.entity_id];
     const on = s && ["on","open","playing"].includes(s.state);
-    const [rgb, fg] = this._config.accent_style === "habix" ? jcHabixColor(sub.color || "yellow") : jcColor(sub.color || "yellow");
+    const accentStyle = this._accentStyle ||
+      jcAccentStyle(this, this._config, this._hass);
+    const [rgb, fg] = accentStyle === "colorata" ? jcHabixColor(sub.color || "yellow") : jcColor(sub.color || "yellow");
     const icon = sub.icon || s?.attributes.icon || "mdi:lightbulb";
     return `<button class="sub ${on ? "on" : ""}" data-entity="${jcEsc(sub.entity_id)}"
       style="--rgb:${rgb};--fg:${fg}" title="${jcEsc(s?.attributes.friendly_name || sub.entity_id)}">
@@ -565,11 +619,13 @@ class HabixRoomCard extends HTMLElement {
   _render(){
     if(!this._config) return;
     const c = this._config;
-    const sig = jcSig([c, jcEntitySig(this._hass, c.entity),
+    const accentStyle = jcAccentStyle(this, c, this._hass);
+    this._accentStyle = accentStyle;
+    const sig = jcSig([c, accentStyle, jcEntitySig(this._hass, c.entity),
       (c.sub_entities || []).map((sub) => jcEntitySig(this._hass, sub.entity_id))]);
     if(sig === this._sig) return;
     this._sig = sig;
-    const habix = c.accent_style === "habix";
+    const habix = accentStyle === "colorata";
     const [rgb, fg] = habix ? jcHabixColor(c.color) : jcColor(c.color);
     const [tempTint, iconTint, bigAlpha] =
       JC_HABIX_ROOM_TINTS[c.color] || JC_HABIX_ROOM_TINTS.grey;
@@ -587,12 +643,19 @@ class HabixRoomCard extends HTMLElement {
       .sub.on{background:rgba(var(--rgb),.22);color:var(--fg)}
       .sub.pressing{outline:3px solid #fbbf24;outline-offset:2px;transform:scale(.94)}
       .habix-accent b{color:#f5f5f5}
-      .habix-accent .temp{color:${tempTint};opacity:1}
-      .habix-accent .big{background:rgba(${rgb},${bigAlpha});color:${iconTint}}
+      .habix-accent .temp{color:var(--habix-room-temp-color,${tempTint});opacity:1}
+      .habix-accent .big{background:var(--habix-room-circle-background,rgba(${rgb},${bigAlpha}));
+        color:var(--habix-room-icon-color,${iconTint})}
       .habix-accent .sub.on{background:var(--fg);color:#fff}
+      .habix-neutra b{color:var(--primary-text-color,#f5f5f5)}
+      .habix-neutra .temp{color:var(--secondary-text-color,#a8adb3);opacity:1}
+      .habix-neutra .big{background:rgba(120,128,136,.28);
+        color:var(--habix-tile-icon-color,#d7dade)}
+      .habix-neutra .sub.on{background:var(--habix-badge-background,#3a3d40);
+        color:var(--habix-badge-color,#f5f5f5)}
       .sub{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
     </style>
-    <ha-card><div class="room${habix ? " habix-accent" : ""}">
+    <ha-card><div class="room${jcAccentClass(accentStyle)}">
       <b>${jcEsc(c.name)}</b>
       <div class="temp">${jcEsc(this._label())}</div>
       <div class="subs">${(c.sub_entities || []).map((s) => this._sub(s)).join("")}</div>
@@ -644,7 +707,8 @@ class HabixPersonCard extends HTMLElement {
   _render(){
     if(!this._config) return;
     const c = this._config;
-    const sig = jcSig([c, jcEntitySig(this._hass, c.entity)]);
+    const accentStyle = jcAccentStyle(this, c, this._hass);
+    const sig = jcSig([c, accentStyle, jcEntitySig(this._hass, c.entity)]);
     if(sig === this._sig) return;
     this._sig = sig;
     const s = this._hass?.states[c.entity];
@@ -671,6 +735,13 @@ class HabixPersonCard extends HTMLElement {
       .habix-accent .avatar img{border-radius:50%}
       .habix-accent .badge{background:#7fb0d8;color:#101112}
       .habix-accent.away .badge{background:#5fc4b1}
+      .habix-neutra .avatar{border:2px solid var(--habix-person-border-color,#3a3d40);
+        padding:2px;background:var(--habix-tile-background,#232527);
+        color:var(--habix-tile-icon-color,#d7dade)}
+      .habix-neutra .avatar img{border-radius:50%}
+      .habix-neutra .badge,.habix-neutra.away .badge{
+        background:var(--habix-badge-background,#3a3d40);
+        color:var(--habix-badge-color,#f5f5f5)}
       .avatar img{width:100%;height:100%;object-fit:cover}
       .badge{position:absolute;left:44px;top:8px;width:20px;height:20px;border-radius:50%;
         border:2px solid var(--card-background-color,#1b1c1e);box-sizing:border-box;
@@ -681,7 +752,7 @@ class HabixPersonCard extends HTMLElement {
       b{display:block;font-size:16px}
       small{color:var(--secondary-text-color,#a8adb3);display:block;font-size:13px}
     </style>
-    <ha-card><div class="person${c.accent_style === "habix" ? " habix-accent" : ""}${home ? "" : " away"}">
+    <ha-card><div class="person${jcAccentClass(accentStyle)}${home ? "" : " away"}">
       <div class="avatar">${pic ? `<img src="${jcEsc(pic)}" alt="">` : jcEsc(initials)}</div>
       <span class="badge"><ha-icon icon="${home ? "mdi:home-variant" : "mdi:home-minus"}"></ha-icon></span>
       <div><b>${nameHtml}</b><small>${jcEsc(label)}</small></div>
@@ -698,21 +769,29 @@ class HabixTitleCard extends HTMLElement {
   setConfig(config){
     if(!config.name && !config.title) throw new Error("name richiesto");
     this._config = config;
+    this._sig = null;
     this._render();
   }
-  set hass(hass){ this._hass = hass; }
+  set hass(hass){ this._hass = hass; this._render(); }
   getCardSize(){ return 1; }
   getGridOptions(){ return {columns:12, min_columns:3, rows:"auto"}; }
   _render(){
+    if(!this._config) return;
     const c = this._config;
+    const accentStyle = jcAccentStyle(this, c, this._hass);
+    const sig = jcSig([c, accentStyle]);
+    if(sig === this._sig) return;
+    this._sig = sig;
     this.shadowRoot.innerHTML = `<style>
       .t{margin:18px 0 10px 5px;padding:0;background:transparent}
       .t.habix-accent{border-left:3px solid transparent;padding-left:10px;
-        border-image:linear-gradient(#1f6f7a,#2f4f74 55%,#6b4f9e) 1}
-      b{display:block;font-size:22px;font-weight:800;color:#f5f5f5}
+        border-image:linear-gradient(var(--habix-gradient-start,#1f6f7a),var(--habix-gradient-mid,#2f4f74) 55%,var(--habix-gradient-end,#6b4f9e)) 1}
+      .t.habix-neutra{border-left:3px solid var(--habix-title-border-color,#3a3d40);
+        padding-left:10px}
+      b{display:block;font-size:22px;font-weight:800;color:var(--primary-text-color,#f5f5f5)}
       small{display:block;font-size:1rem;font-weight:700;opacity:.4;color:var(--primary-text-color,#f5f5f5)}
     </style>
-    <div class="t${c.accent_style === "habix" ? " habix-accent" : ""}"><b>${jcEsc(c.name || c.title)}</b>${c.subtitle || c.label ? `<small>${jcEsc(c.subtitle || c.label)}</small>` : ""}</div>`;
+    <div class="t${jcAccentClass(accentStyle)}"><b>${jcEsc(c.name || c.title)}</b>${c.subtitle || c.label ? `<small>${jcEsc(c.subtitle || c.label)}</small>` : ""}</div>`;
   }
 }
 

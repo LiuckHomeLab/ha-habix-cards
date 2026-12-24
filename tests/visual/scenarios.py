@@ -11,6 +11,9 @@ Ogni scenario è un dict:
   states      {entity_id: {state, attributes, last_changed?}}
   ws          {tipo_messaggio: risposta} per hass.callWS
   setup_js    JS opzionale dopo hass (es. aprire l'editor)
+  theme_name  nome tema simulato (hass.themes.theme)
+  css_vars    variabili CSS del tema su :root (es. --habix-accent-style)
+  card_width  larghezza card px dentro il viewport (PC 1100: card reale)
   widget      {layout, info, texts} per la simulazione RemoteViews
   tolerance   {channel_delta, max_ratio} opzionale
 """
@@ -307,6 +310,137 @@ CARD_SCENARIOS = [
            "climate.camera": {"state": "heat", "attributes": {
                "friendly_name": "Camera", "current_temperature": 19.0}}}),
 ]
+
+
+# ------------------------------------------------------- temi A/B (0.4.17)
+# Card senza accent_style: lo stile arriva dal tema simulato
+# (--habix-accent-style su :root + hass.themes.theme), come con i temi
+# Habix Neutra/Colorata installati. Titolo: solo nome tema, senza
+# variabile CSS, per coprire anche il fallback. PC = viewport 1100 con
+# larghezza card realistica, mobile = viewport 390.
+def _themed(name, tag, config, states, style, width, card_width=None,
+            ws=None, name_only=False):
+    extra = {"theme_name": "Habix Neutra" if style == "neutra"
+             else "Habix Colorata"}
+    if not name_only:
+        extra["css_vars"] = {"--habix-accent-style": style}
+    if card_width:
+        extra["card_width"] = card_width
+    if ws:
+        extra["ws"] = ws
+    return _card(name, tag, config, states, width=width, **extra)
+
+
+def _welcome_theme(style, suffix, width, card_width=None):
+    return _themed(
+        f"tema-{style}-welcome-{suffix}", "habix-welcome-card",
+        {"name": "Mario", "weather_entity": "weather.casa",
+         "buttons": [
+             {"name": "Basculante", "icon": "mdi:garage", "color": "green",
+              "entity_id": "cover.basculante",
+              "state_entity": "cover.basculante",
+              "state_map": {"closed": {"name": "Basculante\\nchiusa",
+                                        "color": "green"}}},
+             {"name": "Cancelletto", "icon": "mdi:gate", "color": "yellow",
+              "entity_id": "lock.cancelletto",
+              "state_entity": "lock.cancelletto"},
+             {"name": "Telecamere", "icon": "mdi:motion-sensor",
+              "color": "purple",
+              "entity_id": "alarm_control_panel.telecamere",
+              "state_entity": "alarm_control_panel.telecamere",
+              "state_map": {"armed_away": {
+                  "name": "Telecamere\\narmate", "color": "purple"}}},
+             {"name": "Spesa", "icon": "mdi:folder", "color": "orange",
+              "badge_entity": "todo.casa",
+              "tap_action": {"action": "navigate",
+                             "navigation_path": "/spesa"}},
+             {"name": "Notifiche", "icon": "mdi:bell-outline",
+              "color": "purple", "badge_ws": "reminder_hub/my_pending_count",
+              "tap_action": {"action": "navigate",
+                             "navigation_path": "/notifiche"}}]},
+        {"weather.casa": {"state": "fog", "attributes": {
+             "friendly_name": "Casa", "temperature": 3.1,
+             "temperature_unit": "°C"}},
+         "cover.basculante": {"state": "closed", "attributes": {
+             "friendly_name": "Basculante", "device_class": "garage",
+             "is_closed": True}},
+         "lock.cancelletto": {"state": "locked", "attributes": {
+             "friendly_name": "Cancelletto"}},
+         "alarm_control_panel.telecamere": {"state": "armed_away",
+             "attributes": {"friendly_name": "Telecamere"}},
+         "todo.casa": {"state": "0", "attributes": {
+             "friendly_name": "Casa"}}},
+        style, width, card_width,
+        ws={"reminder_hub/my_pending_count": {"count": 2}})
+
+
+def _room_theme(style, suffix, width, card_width):
+    return _themed(
+        f"tema-{style}-stanza-{suffix}", "habix-room-card",
+        {"name": "Soggiorno", "icon": "mdi:sofa", "color": "yellow",
+         "entity": "climate.soggiorno",
+         "sub_entities": [
+             {"entity_id": "light.piantana", "color": "yellow"},
+             {"entity_id": "media_player.tv", "color": "blue"}]},
+        {"climate.soggiorno": {"state": "heat", "attributes": {
+             "friendly_name": "Soggiorno", "current_temperature": 20.5,
+             "temperature": 21}},
+         "light.piantana": {"state": "on", "attributes": {
+             "friendly_name": "Piantana", "brightness": 180}},
+         "media_player.tv": {"state": "off", "attributes": {
+             "friendly_name": "TV"}}},
+        style, width, card_width)
+
+
+def _alarm_theme(style, state, suffix, width, card_width=None):
+    armed = state != "disarmed"
+    label = "armato" if armed else "disarmato"
+    return _themed(
+        f"tema-{style}-allarme-{label}-{suffix}", "habix-alarm-card",
+        {"entity": "alarm_control_panel.allarme_casa", "name": "Allarme"},
+        {"alarm_control_panel.allarme_casa": {
+            "state": state, "attributes": {
+                "friendly_name": "Allarme casa", "default_admins": True,
+                "partitions": [{"number": n, "armed": armed}
+                               for n in (1, 2, 13)],
+                "lines_total": 8, "lines_open": 0}}},
+        style, width, card_width)
+
+
+def _person_theme(style, suffix, width, card_width=None):
+    return _themed(
+        f"tema-{style}-persona-{suffix}", "habix-person-card",
+        {"entity": "person.mario"},
+        {"person.mario": {"state": "home", "attributes": {
+            "friendly_name": "Mario Rossi", "editable": True}}},
+        style, width, card_width)
+
+
+def _title_theme(style, suffix, width, card_width=None):
+    # name_only: niente --habix-accent-style, vale il nome tema.
+    return _themed(
+        f"tema-{style}-titolo-{suffix}", "habix-title-card",
+        {"name": "Climatizzazione", "subtitle": "Piano terra"}, {},
+        style, width, card_width, name_only=True)
+
+
+THEME_SCENARIOS = []
+for _style in ("neutra", "colorata"):
+    THEME_SCENARIOS += [
+        _welcome_theme(_style, "pc", 1100, card_width=760),
+        _welcome_theme(_style, "mobile", 390),
+        _room_theme(_style, "pc", 1100, card_width=300),
+        _room_theme(_style, "mobile", 390, card_width=195),
+        _alarm_theme(_style, "disarmed", "pc", 1100, card_width=760),
+        _alarm_theme(_style, "armed_away", "pc", 1100, card_width=760),
+        _alarm_theme(_style, "disarmed", "mobile", 390),
+        _alarm_theme(_style, "armed_away", "mobile", 390),
+        _person_theme(_style, "pc", 1100, card_width=460),
+        _person_theme(_style, "mobile", 390),
+        _title_theme(_style, "pc", 1100, card_width=760),
+        _title_theme(_style, "mobile", 390),
+    ]
+CARD_SCENARIOS += THEME_SCENARIOS
 
 SHORTCUTS_LIST = {
     "shortcuts": [

@@ -30,6 +30,33 @@ function jgEntitySig(hass,id){
 function jgEntitiesSig(hass,ids){
  return [...new Set((ids||[]).filter(Boolean))].map(id=>[id,jgEntitySig(hass,id)]);
 }
+// Risoluzione stile accenti condivisa (stessa logica in
+// habix-home-cards.js): accent_style esplicito vince
+// ("habix"/"colorata"=B, "neutra"=A, "classic"=classico); assente o
+// "auto" legge --habix-accent-style del tema sull'host (vale anche il
+// tema solo-vista), fallback nome tema hass.themes.theme; senza tema
+// Habix resta il classico invariato.
+function jgAccentStyle(host,config,hass){
+ const explicit=String(config?.accent_style??"").trim().toLowerCase();
+ if(explicit==="habix"||explicit==="colorata")return"colorata";
+ if(explicit==="neutra")return"neutra";
+ if(explicit==="classic")return"classic";
+ if(explicit&&explicit!=="auto")return"classic";
+ try{
+  if(host&&typeof getComputedStyle==="function"){
+   const fromTheme=String(getComputedStyle(host)
+    .getPropertyValue("--habix-accent-style")||"")
+    .trim().toLowerCase().replace(/^["']|["']$/g,"");
+   if(fromTheme==="neutra")return"neutra";
+   if(fromTheme==="colorata"||fromTheme==="habix")return"colorata";
+  }
+ }catch(e){/* host non connesso: fallback nome tema */}
+ const themeName=String(hass?.themes?.theme||"").trim().toLowerCase()
+  .replace(/[_-]+/g," ").replace(/\s+/g," ");
+ if(themeName==="habix neutra")return"neutra";
+ if(themeName==="habix colorata")return"colorata";
+ return"classic";
+}
 function jgStubEntity(hass,domains,fallback){
  const ids=Object.keys(hass?.states||{});
  return ids.find(id=>domains.includes(id.split(".")[0]))||fallback;
@@ -1409,7 +1436,8 @@ class HabixAlarmCard extends HTMLElement{
   if(this._open){this._syncModal();return;}
   if(this._detailOpen){this._syncDetail();return;}
   const detail=this._config.show_detail===false?null:jgAlarmDetailData(this._hass,this._config);
-  const sig=jgSig([this._config,jgEntitySig(this._hass,this._config.entity),
+  const accentStyle=jgAccentStyle(this,this._config,this._hass);
+  const sig=jgSig([this._config,accentStyle,jgEntitySig(this._hass,this._config.entity),
    detail?jgEntitiesSig(this._hass,[...detail.lineIds,...detail.faultIds,detail.eventsId]):null,
    this._hass?.user?.id||null,!!this._hass?.user?.is_admin]);
   if(sig===this._sig)return;this._sig=sig;
@@ -1431,15 +1459,17 @@ class HabixAlarmCard extends HTMLElement{
     padding-top:10px;border-top:1px solid var(--divider-color,rgba(255,255,255,.09));text-align:center}
    .hint b{color:var(--primary-text-color,#f5f5f5)}
    .shield{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"width:48px;height:48px;background:#ef5350;color:#fff;border-radius:50%":""}}
-   .habix-accent .shield{width:48px;height:48px;flex:0 0 48px;border-radius:14px;box-sizing:border-box;
+   .habix-accent .shield,.habix-neutra .shield{width:48px;height:48px;flex:0 0 48px;border-radius:14px;box-sizing:border-box;
     border:0;color:#fff;background:${s?.state==="triggered"?"#c62828":armed?"#8f3d46":"#1f6f63"}}
-   .habix-accent .shield ha-icon{--mdc-icon-size:28px}
-   .habix-accent .name{font-size:14px;white-space:normal;overflow:visible;
+   .habix-neutra .shield{color:var(--habix-tile-icon-color,#d7dade);
+    background:var(--habix-tile-background,#232527)}
+   .habix-accent .shield ha-icon,.habix-neutra .shield ha-icon{--mdc-icon-size:28px}
+   .habix-accent .name,.habix-neutra .name{font-size:14px;white-space:normal;overflow:visible;
     text-overflow:clip;overflow-wrap:anywhere}
-   .habix-accent .detail{font-size:12.5px;margin-top:2px;white-space:normal;
+   .habix-accent .detail,.habix-neutra .detail{font-size:12.5px;margin-top:2px;white-space:normal;
     overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
-   .habix-accent .toggle.arm{background:rgba(143,61,70,.28)}
-   .habix-accent .toggle.disarm{background:rgba(31,111,99,.28)}
+   .habix-accent .toggle.arm,.habix-neutra .toggle.arm{background:rgba(143,61,70,.28)}
+   .habix-accent .toggle.disarm,.habix-neutra .toggle.disarm{background:rgba(31,111,99,.28)}
    .shield ha-icon{--mdc-icon-size:${s?.state==="triggered"?"30px":"40px"}}
    .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .st{font-weight:700;color:${color}}
@@ -1475,7 +1505,7 @@ class HabixAlarmCard extends HTMLElement{
    .confirm:disabled{opacity:.45}
    .msg{min-height:18px;font-size:12px;color:#fbbf24;margin-top:10px;text-align:center}
   </style>
-  <ha-card id="alarmCard" class="${this._config.accent_style==="habix"?"habix-accent":""}">
+  <ha-card id="alarmCard" class="${accentStyle==="colorata"?"habix-accent":accentStyle==="neutra"?"habix-neutra":""}">
    <div class="alarmRow">
    <div class="shield${s?.state==='triggered'?" triggered":""}"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
    <div class="info"><div class="name">${jgEsc(name)}</div>

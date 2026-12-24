@@ -160,7 +160,7 @@ _MOUNT_JS = """(spec) => {
       time_zone: "Europe/Rome"},
     config: {unit_system: {temperature: "°C", length: "km"},
       time_zone: "Europe/Rome", location_name: "Casa"},
-    themes: {darkMode: true, theme: "default"},
+    themes: {darkMode: true, theme: spec.theme_name || "default"},
     callService: async () => ({}),
     callWS: async (msg) => {
       const ws = spec.ws || {};
@@ -177,10 +177,27 @@ _MOUNT_JS = """(spec) => {
     formatEntityAttributeValue: (s, a) => String(s.attributes[a] ?? ""),
   };
   window.__hass = hass;
+  // Variabili CSS del tema simulato (es. --habix-accent-style) su :root,
+  // come farebbe Home Assistant applicando il tema alla pagina/vista.
+  for (const [name, value] of Object.entries(spec.css_vars || {}))
+    document.documentElement.style.setProperty(name, value);
   const stage = document.getElementById("stage");
   stage.className = spec.kind === "panel" ? "panel" : "";
   const el = document.createElement(spec.tag);
-  stage.appendChild(el);
+  if (spec.card_width) {
+    // Wrapper contenitore: le unità cqw delle card (icona stanza,
+    // welcome) si risolvono sulla larghezza reale della card, non sul
+    // viewport PC da 1100px.
+    const wrap = document.createElement("div");
+    wrap.style.width = spec.card_width + "px";
+    wrap.style.maxWidth = "100%";
+    wrap.style.margin = "0 auto";
+    wrap.style.containerType = "inline-size";
+    wrap.appendChild(el);
+    stage.appendChild(wrap);
+  } else {
+    stage.appendChild(el);
+  }
   window.__el = el;
   if (spec.narrow !== undefined) el.narrow = spec.narrow;
   if (el.setConfig && spec.config) el.setConfig(spec.config);

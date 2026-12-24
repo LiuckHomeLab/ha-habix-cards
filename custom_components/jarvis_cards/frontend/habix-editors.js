@@ -11,6 +11,19 @@ const JEBase = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 const jeEsc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// Stile accenti: Automatico segue il tema HA (Habix Neutra/Colorata),
+// gli altri valori sono override espliciti per singola card. Il vecchio
+// valore "habix" (= Colorata/B) resta accettato in configurazione e
+// viene normalizzato a "colorata" dall'editor.
+function jeAccentField() {
+  return { name: "accent_style", label: "Stile accenti", default: "auto",
+    selector: { select: { mode: "dropdown", options: [
+      { value: "auto", label: "Automatico (tema)" },
+      { value: "neutra", label: "Neutra" },
+      { value: "colorata", label: "Colorata" },
+      { value: "classic", label: "Classico" } ] } } };
+}
+
 const JE_SCHEMAS = {
   alarm: {
     cardType: "custom:habix-alarm-card",
@@ -24,10 +37,7 @@ const JE_SCHEMAS = {
       { name: "entity", label: "Allarme", required: true,
         selector: { entity: { domain: "alarm_control_panel" } } },
       { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
-      { name: "accent_style", label: "Stile accenti", default: "classic",
-        selector: { select: { mode: "dropdown", options: [
-          { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
+      jeAccentField(),
       { name: "show_detail", label: "Dettaglio con pressione lunga (partizioni, linee, guasti, eventi)",
         default: true, selector: { boolean: {} } },
       { name: "events_entity", label: "Sensore eventi recenti (vuoto = automatico)",
@@ -167,10 +177,7 @@ const JE_SCHEMAS = {
         selector: { text: {} } },
       { name: "weather_detail", label: "Dettaglio meteo al tocco",
         default: true, selector: { boolean: {} } },
-      { name: "accent_style", label: "Stile accenti", default: "classic",
-        selector: { select: { mode: "dropdown", options: [
-          { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
+      jeAccentField(),
       { name: "collapse_entity",
         label: "Interruttore che nasconde i pulsanti (opzionale)",
         selector: { entity: { domain: ["input_boolean", "switch", "binary_sensor"] } } },
@@ -191,10 +198,7 @@ const JE_SCHEMAS = {
         selector: { entity: {} } },
       { name: "navigation_path", label: "Percorso al tocco (es. /stanze-cucina/0)",
         selector: { text: {} } },
-      { name: "accent_style", label: "Stile accenti", default: "classic",
-        selector: { select: { mode: "dropdown", options: [
-          { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
+      jeAccentField(),
     ],
   },
   person: {
@@ -206,10 +210,7 @@ const JE_SCHEMAS = {
       { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
       { name: "use_entity_picture", label: "Usa foto entità (altrimenti iniziali)",
         default: true, selector: { boolean: {} } },
-      { name: "accent_style", label: "Stile accenti", default: "classic",
-        selector: { select: { mode: "dropdown", options: [
-          { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
+      jeAccentField(),
     ],
   },
   title: {
@@ -218,10 +219,7 @@ const JE_SCHEMAS = {
     fields: [
       { name: "name", label: "Titolo", required: true, selector: { text: {} } },
       { name: "subtitle", label: "Sottotitolo", selector: { text: {} } },
-      { name: "accent_style", label: "Stile accenti", default: "classic",
-        selector: { select: { mode: "dropdown", options: [
-          { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
+      jeAccentField(),
     ],
   },
   camera: {
@@ -329,6 +327,7 @@ const JE_SCHEMAS = {
 function jeCleanConfig(schemaKey, config) {
   const schema = JE_SCHEMAS[schemaKey];
   const out = { ...(config || {}) };
+  if (out.accent_style === "habix") out.accent_style = "colorata";
   for (const field of schema.fields) {
     let value = out[field.name];
     if (value === "" || value === null || value === undefined ||
@@ -350,6 +349,7 @@ function jeCleanConfig(schemaKey, config) {
 
 function jeEditorData(schemaKey, config) {
   const data = { ...(config || {}) };
+  if (data.accent_style === "habix") data.accent_style = "colorata";
   for (const field of JE_SCHEMAS[schemaKey].fields)
     if (data[field.name] === undefined && field.default !== undefined)
       data[field.name] = field.default;
@@ -669,7 +669,8 @@ for (const [tag, [schemaKey, cardType]] of Object.entries(JE_EDITORS)) {
 
 // Esposto per i test fuori da HA (pulizia config, copia/incolla, undo).
 globalThis.HabixCardEditors = globalThis.JarvisCardEditors = {
-  schemas: JE_SCHEMAS, editors: JE_EDITORS, cleanConfig: jeCleanConfig,
+  schemas: JE_SCHEMAS, editors: JE_EDITORS, accentField: jeAccentField,
+  cleanConfig: jeCleanConfig,
   editorData: jeEditorData, serializeConfig: jeSerializeConfig,
   parsePastedConfig: jeParsePastedConfig, sameConfig: jeSameConfig,
   historyCreate: jeHistoryCreate, historyPush: jeHistoryPush,

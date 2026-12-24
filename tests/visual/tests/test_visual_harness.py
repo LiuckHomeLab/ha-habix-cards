@@ -80,6 +80,27 @@ class TestScenarios(unittest.TestCase):
             for pos in (0, 65, 100):
                 self.assertIn(f"cover-{kind}-{pos}", names)
 
+
+    def test_theme_matrix_complete(self):
+        names = {s["name"] for s in scen.SCENARIOS}
+        for style in ("neutra", "colorata"):
+            for card in ("welcome", "stanza", "persona", "titolo"):
+                for suffix in ("pc", "mobile"):
+                    self.assertIn(f"tema-{style}-{card}-{suffix}", names)
+            for state in ("disarmato", "armato"):
+                for suffix in ("pc", "mobile"):
+                    self.assertIn(
+                        f"tema-{style}-allarme-{state}-{suffix}", names)
+        themed = [s for s in scen.SCENARIOS
+                  if s["name"].startswith("tema-")]
+        self.assertEqual(len(themed), 24)
+        for s in themed:
+            # Stile dal tema, non da accent_style in configurazione.
+            self.assertNotIn("accent_style", s["config"], s["name"])
+            self.assertIn(s["theme_name"],
+                          ("Habix Neutra", "Habix Colorata"), s["name"])
+            self.assertIn(s["width"], (390, 1100), s["name"])
+
     def test_widget_scenarios_have_texts(self):
         for s in scen.SCENARIOS:
             if s["kind"] == "widget":
