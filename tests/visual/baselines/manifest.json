@@ -12,6 +12,12 @@
       "group": "cards",
       "sha256": "40310105334ff60b2ecc1f6f9030597216738032b90ebf817b023e77ab1a8ab0"
     },
+    "alarm-habix-b": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "e3dc8d374a42a606a3bdee6bfca53fb15ce3701d34edadfe9df0e9aa1c4901e9"
+    },
     "chips": {
       "approved": "2026-12-23",
       "fixed_now": "2026-12-23T10:30:00+01:00",
@@ -114,6 +120,12 @@
       "group": "cards",
       "sha256": "ea38c1da1854f22e938d47a1c0cc685a1ce74eee7d42e44ffd5024c4b8a040fb"
     },
+    "person-habix-b": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "8cf891160fcfe9f704089daf1d6970d6f6397897d247ab8561875eeda78a2213"
+    },
     "preset-chips": {
       "approved": "2026-12-23",
       "fixed_now": "2026-12-23T10:30:00+01:00",
@@ -145,10 +157,16 @@
       "sha256": "39bf28a37d0cf4d72d942edf0ccdf2229e26255515144abc13b5273583cacfff"
     },
     "welcome": {
-      "approved": "2026-12-23",
+      "approved": "2026-12-24",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
-      "sha256": "d66ea210aa3b8705067c3b91b80548d89e97f7937ad8cbce08614257bce51da6"
+      "sha256": "629fb95b1377c09d7092614b4afa86d787891f148ad165a858f3d7096b82e29d"
+    },
+    "welcome-habix-b": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "102d7e423750b67e9837b1b7511dc8891d372cb06018fb8f25b3fba38d59d40f"
     },
     "widget-casa-4x2": {
       "approved": "2026-12-23",

@@ -105,6 +105,56 @@ CARD_SCENARIOS = [
            "cover.basculante": {"state": "closed", "attributes": {
                "friendly_name": "Basculante", "device_class": "garage"}}},
           ws={"reminder_hub/my_pending_count": {"count": 2}}),
+    _card("welcome-habix-b", "habix-welcome-card",
+          {"name": "Mario", "weather_entity": "weather.casa",
+           "accent_style": "habix",
+           "buttons": [
+               {"name": "Basculante", "icon": "mdi:garage", "color": "green",
+                "entity_id": "cover.basculante",
+                "state_entity": "cover.basculante",
+                "state_map": {"closed": {"name": "Basculante\\nchiusa",
+                                          "color": "green"}}},
+               {"name": "Cancelletto", "icon": "mdi:gate", "color": "yellow",
+                "entity_id": "lock.cancelletto",
+                "state_entity": "lock.cancelletto"},
+               {"name": "Telecamere", "icon": "mdi:motion-sensor", "color": "purple",
+                "entity_id": "alarm_control_panel.telecamere",
+                "state_entity": "alarm_control_panel.telecamere",
+                "state_map": {"armed_away": {
+                    "name": "Telecamere\\narmate", "color": "purple"}}},
+               {"name": "Spesa", "icon": "mdi:folder", "color": "orange",
+                "badge_entity": "todo.casa",
+                "tap_action": {"action": "navigate",
+                               "navigation_path": "/spesa"}},
+               {"name": "Notifiche", "icon": "mdi:bell-outline",
+                "color": "purple", "badge_ws": "reminder_hub/my_pending_count",
+                "tap_action": {"action": "navigate",
+                               "navigation_path": "/notifiche"}}]},
+          {"weather.casa": {"state": "fog", "attributes": {
+               "friendly_name": "Casa", "temperature": 3.1,
+               "temperature_unit": "°C"}},
+           "cover.basculante": {"state": "closed", "attributes": {
+               "friendly_name": "Basculante", "device_class": "garage",
+               "is_closed": True}},
+           "lock.cancelletto": {"state": "locked", "attributes": {
+               "friendly_name": "Cancelletto"}},
+           "alarm_control_panel.telecamere": {"state": "armed_away",
+               "attributes": {"friendly_name": "Telecamere"}},
+           "todo.casa": {"state": "0", "attributes": {
+               "friendly_name": "Casa"}}},
+          width=390,
+          ws={"reminder_hub/my_pending_count": {"count": 2}}),
+    _card("alarm-habix-b", "habix-alarm-card",
+          {"entity": "alarm_control_panel.allarme_casa",
+           "name": "Allarme", "accent_style": "habix"},
+          {"alarm_control_panel.allarme_casa": {
+              "state": "disarmed", "attributes": {
+                  "friendly_name": "Allarme casa",
+                  "default_admins": True}}}),
+    _card("person-habix-b", "habix-person-card",
+          {"entity": "person.mario", "accent_style": "habix"},
+          {"person.mario": {"state": "home", "attributes": {
+              "friendly_name": "Mario Rossi", "editable": True}}}),
     _card("room-soggiorno", "habix-room-card",
           {"name": "Soggiorno", "icon": "mdi:sofa", "color": "yellow",
            "entity": "climate.soggiorno",

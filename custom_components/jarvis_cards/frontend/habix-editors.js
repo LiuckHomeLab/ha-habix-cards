@@ -24,6 +24,10 @@ const JE_SCHEMAS = {
       { name: "entity", label: "Allarme", required: true,
         selector: { entity: { domain: "alarm_control_panel" } } },
       { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
+      { name: "accent_style", label: "Stile accenti", default: "classic",
+        selector: { select: { mode: "dropdown", options: [
+          { value: "classic", label: "Classico" },
+          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
       { name: "show_detail", label: "Dettaglio con pressione lunga (partizioni, linee, guasti, eventi)",
         default: true, selector: { boolean: {} } },
       { name: "events_entity", label: "Sensore eventi recenti (vuoto = automatico)",
@@ -163,6 +167,10 @@ const JE_SCHEMAS = {
         selector: { text: {} } },
       { name: "weather_detail", label: "Dettaglio meteo al tocco",
         default: true, selector: { boolean: {} } },
+      { name: "accent_style", label: "Stile accenti", default: "classic",
+        selector: { select: { mode: "dropdown", options: [
+          { value: "classic", label: "Classico" },
+          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
       { name: "collapse_entity",
         label: "Interruttore che nasconde i pulsanti (opzionale)",
         selector: { entity: { domain: ["input_boolean", "switch", "binary_sensor"] } } },
@@ -194,6 +202,10 @@ const JE_SCHEMAS = {
       { name: "name", label: "Nome (vuoto = nome entità)", selector: { text: {} } },
       { name: "use_entity_picture", label: "Usa foto entità (altrimenti iniziali)",
         default: true, selector: { boolean: {} } },
+      { name: "accent_style", label: "Stile accenti", default: "classic",
+        selector: { select: { mode: "dropdown", options: [
+          { value: "classic", label: "Classico" },
+          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
     ],
   },
   title: {
@@ -202,6 +214,10 @@ const JE_SCHEMAS = {
     fields: [
       { name: "name", label: "Titolo", required: true, selector: { text: {} } },
       { name: "subtitle", label: "Sottotitolo", selector: { text: {} } },
+      { name: "accent_style", label: "Stile accenti", default: "classic",
+        selector: { select: { mode: "dropdown", options: [
+          { value: "classic", label: "Classico" },
+          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
     ],
   },
   camera: {

@@ -63,6 +63,7 @@ Welcome con scene e badge personale (il badge websocket deve restituire
 
 ```yaml
 type: custom:habix-welcome-card
+accent_style: habix # opzionale: anelli/velature Habix B; senza, classico
 name: Mario
 weather_entity: weather.casa
 buttons:

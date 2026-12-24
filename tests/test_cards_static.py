@@ -57,6 +57,15 @@ class CardsStaticTest(unittest.TestCase):
         for name in _all_js():
             self.assertIn(f'"/jarvis_cards/{name}"', const, name)
 
+    def test_habix_accent_style_opt_in(self):
+        files = _all_js()
+        joined = "\n".join(files.values())
+        self.assertIn('accent_style === "habix"', joined)
+        self.assertIn('accent_style==="habix"', joined)
+        self.assertIn("JC_HABIX_COLORS", joined)
+        self.assertIn("Habix B (anelli e velature)", files["habix-editors.js"])
+        self.assertIn("overflow-wrap:normal;word-break:normal;hyphens:none", joined)
+
     def test_grid_container_breakpoints(self):
         files = _all_js()
         generic = files["habix-generic-cards.js"]
