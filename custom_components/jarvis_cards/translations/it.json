@@ -2,6 +2,30 @@
   "config": {
     "abort": {
       "single_instance_allowed": "Habix Cards è già configurata."
+    },
+    "step": {
+      "user": {
+        "title": "Habix Cards",
+        "description": "Card Lovelace generiche Habix. I temi Habix Neutra e Habix Colorata vengono installati automaticamente nella cartella themes."
+      }
+    }
+  },
+  "issues": {
+    "theme_config_missing": {
+      "title": "Temi Habix non caricati",
+      "description": "Habix Cards ha copiato i temi in `themes/habix.yaml`, ma `configuration.yaml` non carica quella cartella. Aggiungi:\n\n```yaml\nfrontend:\n  themes: !include_dir_merge_named themes\n```\n\nSe `frontend:` esiste già, aggiungi solo la riga `themes:` sotto di esso, poi riavvia Home Assistant. Habix Cards non modifica `configuration.yaml`."
+    },
+    "theme_file_modified": {
+      "title": "File temi Habix modificato",
+      "description": "`themes/habix.yaml` è stato installato da Habix Cards ma è stato modificato, quindi non è stato sovrascritto e gli aggiornamenti dei temi sono in pausa. Per riprendere gli aggiornamenti automatici, sposta le personalizzazioni in un file tema con altro nome, poi elimina `themes/habix.yaml` e riavvia Home Assistant."
+    },
+    "theme_file_unmanaged": {
+      "title": "habix.yaml esistente non sovrascritto",
+      "description": "`themes/habix.yaml` esiste già e non è gestito da Habix Cards, quindi non è stato sovrascritto. Per usare i temi Habix automatici, rinomina o sposta quel file, poi riavvia Home Assistant: Habix Cards installerà il suo `habix.yaml`."
+    },
+    "theme_install_failed": {
+      "title": "Temi Habix non installati",
+      "description": "Habix Cards non è riuscita a installare o ricaricare i temi Habix: {error}. Le card continuano a funzionare con aspetto classico o `accent_style` esplicito."
     }
   }
 }

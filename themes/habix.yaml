@@ -1,16 +1,18 @@
 # Temi Habix per Home Assistant: «Habix Neutra» (A) e «Habix Colorata» (B).
 #
-# Installazione:
-#   1. Copia questo file in /config/themes/habix.yaml
-#   2. In configuration.yaml:
+# Installazione: automatica. Habix Cards include questo file nel
+# pacchetto e all'avvio lo copia/aggiorna in
+# /config/themes/habix.yaml (con marker e hash: un file modificato o
+# non gestito non viene mai sovrascritto, viene segnalato in Repairs),
+# poi ricarica i temi. Serve solo che configuration.yaml carichi la
+# cartella themes:
 #        frontend:
 #          themes: !include_dir_merge_named themes
-#      (se frontend: esiste già, aggiungi solo la riga themes:)
-#   3. Prima aggiunta della chiave themes: riavvia Home Assistant.
-#      Aggiornamenti successivi del file: servizio
-#      frontend.reload_themes (Strumenti per sviluppatori -> Azioni).
-#   4. Scegli il tema dal profilo utente oppure per singola vista
-#      (modifica vista -> Tema).
+#      (se frontend: esiste già, aggiungi solo la riga themes: e
+#      riavvia Home Assistant la prima volta; Habix Cards non
+#      modifica configuration.yaml e segnala in Repairs se manca).
+# Scegli poi il tema dal profilo utente oppure per singola vista
+# (modifica vista -> Tema).
 #
 # Le card Habix senza accent_style (o con accent_style: auto) leggono
 # --habix-accent-style da qui: neutra = variante A, colorata = variante B.

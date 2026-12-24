@@ -170,8 +170,31 @@ class CardsStaticTest(unittest.TestCase):
         for text in ["themes/habix.yaml", "/config/themes/habix.yaml",
                      "include_dir_merge_named themes",
                      "frontend.reload_themes", "accent_style",
-                     "Automatico (tema)"]:
+                     "Automatico (tema)", "Installazione **automatica**",
+                     "mai**\nsovrascritto", "Riparazioni"]:
             self.assertIn(text, readme)
+        # Tema incluso nel pacchetto integrazione (la copia automatica
+        # all'avvio legge da qui, non dalla radice del repo) e identico
+        # a quello in themes/: niente deriva tra le due copie.
+        bundled = (_ROOT / "custom_components" / "jarvis_cards"
+                   / "themes" / "habix.yaml")
+        self.assertTrue(bundled.is_file())
+        self.assertEqual(bundled.read_bytes(),
+                         (_ROOT / "themes" / "habix.yaml").read_bytes())
+        init = (_ROOT / "custom_components" / "jarvis_cards"
+                / "__init__.py").read_text()
+        for text in ["install_theme_file", "configuration_loads_themes_dir",
+                     "reload_themes", "theme_config_missing",
+                     "theme_file_modified", "theme_file_unmanaged"]:
+            self.assertIn(text, init)
+        for name in ["strings.json", "translations/en.json",
+                     "translations/it.json"]:
+            data = json.loads((_ROOT / "custom_components"
+                               / "jarvis_cards" / name).read_text())
+            self.assertIn("user", data["config"]["step"], name)
+            for issue in ["theme_config_missing", "theme_file_modified",
+                          "theme_file_unmanaged", "theme_install_failed"]:
+                self.assertIn(issue, data["issues"], f"{name}:{issue}")
 
     def test_grid_container_breakpoints(self):
         files = _all_js()

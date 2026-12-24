@@ -68,24 +68,32 @@ Home Assistant pronti, con modalità scura e chiara:
   (petrolio, blu, viola, ambra, bordeaux) con icone bianche e punto di
   stato; le stanze tengono la geometria classica con colori attenuati.
 
-Installazione:
+Installazione **automatica**: il file è incluso nel pacchetto
+dell'integrazione e all'avvio Habix Cards lo copia/aggiorna in
+`/config/themes/habix.yaml` (creando la cartella `themes` se serve),
+poi ricarica i temi con `frontend.reload_themes`. Il file installato
+ha marker e hash di controllo: se lo modifichi, o se esiste già un
+`habix.yaml` non gestito da Habix Cards, non viene **mai**
+sovrascritto (prima di un aggiornamento gestito viene salvato un
+backup `habix.yaml.bak-*`) e il problema viene segnalato in
+**Impostazioni → Riparazioni**. Per personalizzare, copia il tema in
+un file con altro nome.
 
-1. Copia `themes/habix.yaml` in `/config/themes/habix.yaml`.
-2. In `configuration.yaml` aggiungi (se `frontend:` esiste già, aggiungi
-   solo la riga `themes:` sotto di esso):
+Serve solo che `configuration.yaml` carichi la cartella `themes`:
 
-   ```yaml
-   frontend:
-     themes: !include_dir_merge_named themes
-   ```
+```yaml
+frontend:
+  themes: !include_dir_merge_named themes
+```
 
-3. Se è la prima volta che aggiungi la chiave `themes`, riavvia Home
-   Assistant. Per gli aggiornamenti successivi del file basta il
-   servizio/azione **`frontend.reload_themes`**
-   (Strumenti per sviluppatori → Azioni).
-4. Scegli **Habix Neutra** o **Habix Colorata** dal profilo utente
-   (Profilo → Tema), oppure per singola vista (modifica vista → Tema):
-   il tema di vista vale solo per quella plancia.
+Se `frontend:` esiste già, aggiungi solo la riga `themes:` sotto di
+esso e riavvia Home Assistant la prima volta. Habix Cards non
+modifica `configuration.yaml`: se la riga manca, lo segnala in
+Riparazioni con l'istruzione esatta.
+
+Poi scegli **Habix Neutra** o **Habix Colorata** dal profilo utente
+(Profilo → Tema), oppure per singola vista (modifica vista → Tema):
+il tema di vista vale solo per quella plancia.
 
 ### `accent_style`: automatico dal tema, override per card
 
