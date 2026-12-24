@@ -1,7 +1,7 @@
 """Costanti per Habix Cards."""
 
 DOMAIN = "jarvis_cards"
-VERSION = "0.4.18"
+VERSION = "0.4.19"
 CARD_URLS = [
     "/jarvis_cards/habix-collapsible-card.js",
     "/jarvis_cards/habix-home-cards.js",

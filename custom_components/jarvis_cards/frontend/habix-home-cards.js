@@ -62,16 +62,17 @@ const JC_HABIX_ROOM_TINTS = {
 // Risoluzione stile accenti condivisa (stessa logica in
 // habix-generic-cards.js per la card Allarme):
 // 1) accent_style esplicito vince: "habix"/"colorata" = B colorata,
-//    "neutra" = A neutra, "classic" = classico;
+//    "neutra" = A neutra, "originale"/"classic" = colori originali saturi;
 // 2) assente o "auto": variabile CSS --habix-accent-style del tema
-//    (neutra/colorata), letta sull'host così vale anche il tema
+//    (neutra/colorata/originale), letta sull'host così vale anche il tema
 //    impostato solo sulla vista;
 // 3) fallback nome tema hass.themes.theme ("Habix Neutra"/"Habix
-//    Colorata"); senza tema Habix resta il classico invariato.
+//    Colorata"/"Habix Originale"); senza tema Habix resta il classico.
 function jcAccentStyle(host, config, hass){
   const explicit = String(config?.accent_style ?? "").trim().toLowerCase();
   if(explicit === "habix" || explicit === "colorata") return "colorata";
   if(explicit === "neutra") return "neutra";
+  if(explicit === "originale" || explicit === "original") return "originale";
   if(explicit === "classic") return "classic";
   if(explicit && explicit !== "auto") return "classic";
   try{
@@ -81,16 +82,21 @@ function jcAccentStyle(host, config, hass){
         .trim().toLowerCase().replace(/^["']|["']$/g, "");
       if(fromTheme === "neutra") return "neutra";
       if(fromTheme === "colorata" || fromTheme === "habix") return "colorata";
+      if(fromTheme === "originale" || fromTheme === "original" ||
+         fromTheme === "classic") return "originale";
     }
   }catch(e){ /* host non ancora connesso: si passa al nome tema */ }
   const themeName = String(hass?.themes?.theme || "").trim().toLowerCase()
     .replace(/[_-]+/g, " ").replace(/\s+/g, " ");
   if(themeName === "habix neutra") return "neutra";
   if(themeName === "habix colorata") return "colorata";
+  if(themeName === "habix originale" || themeName === "habix original")
+    return "originale";
   return "classic";
 }
 const jcAccentClass = (style) => style === "colorata" ? " habix-accent"
-  : style === "neutra" ? " habix-neutra" : "";
+  : style === "neutra" ? " habix-neutra"
+  : style === "originale" ? " habix-originale" : "";
 const jcEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const jcNum = (v) => typeof v === "number" ? v.toLocaleString("it-IT",{maximumFractionDigits:1}) : v;
 function jcStubEntity(hass, domains, fallback){
@@ -367,7 +373,8 @@ class HabixWelcomeCard extends HTMLElement {
     const badgeVal = b.badge_ws ? this._badgeWs?.[b.badge_ws] : (b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null);
     const badge = badgeVal != null && !["unknown","unavailable",""].includes(String(badgeVal)) && !(b.badge_ws && String(badgeVal)==="0")
       ? `<span class="bdg">${jcEsc(badgeVal)}</span>` : "";
-    const dot = accentStyle !== "classic" ? jcHabixDot(b, st) : null;
+    const dot = (accentStyle === "colorata" || accentStyle === "neutra")
+      ? jcHabixDot(b, st) : null;
     return `<button class="scene${fb?.phase === "pending" ? " pending" : ""}" data-entity="${jcEsc(b.entity_id || "")}" aria-live="polite" style="--rgb:${rgb};--fg:${fg}">
       <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon>${badge}${dot ? `<span class="dot" style="background:${jcEsc(dot)}"></span>` : ""}</span>
       <span class="nm">${jcEsc(name).replace(/\\n/g,"<br>")}</span></button>`;

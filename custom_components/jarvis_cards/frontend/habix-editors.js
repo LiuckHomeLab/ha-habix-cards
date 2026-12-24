@@ -11,7 +11,7 @@ const JEBase = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 const jeEsc = s => String(s ?? "").replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// Stile accenti: Automatico segue il tema HA (Habix Neutra/Colorata),
+// Stile accenti: Automatico segue il tema HA (Neutra/Colorata/Originale),
 // gli altri valori sono override espliciti per singola card. Il vecchio
 // valore "habix" (= Colorata/B) resta accettato in configurazione e
 // viene normalizzato a "colorata" dall'editor.
@@ -21,6 +21,7 @@ function jeAccentField() {
       { value: "auto", label: "Automatico (tema)" },
       { value: "neutra", label: "Neutra" },
       { value: "colorata", label: "Colorata" },
+      { value: "originale", label: "Originale" },
       { value: "classic", label: "Classico" } ] } } };
 }
 

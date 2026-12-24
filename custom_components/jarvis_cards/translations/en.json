@@ -6,7 +6,7 @@
     "step": {
       "user": {
         "title": "Habix Cards",
-        "description": "Generic Habix Lovelace cards. The Habix Neutra and Habix Colorata themes are installed automatically into the themes folder."
+        "description": "Generic Habix Lovelace cards. The Habix Neutra, Colorata and Originale themes are installed automatically into the themes folder."
       }
     }
   },

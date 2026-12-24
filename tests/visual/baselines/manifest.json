@@ -330,6 +330,78 @@
       "group": "cards",
       "sha256": "30be23bc773173a56dc37d04bbf8f0b6f3539f4e43b1da179b69aab60ce0b38d"
     },
+    "tema-originale-allarme-armato-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "691219e1ef60c08ab4d00698f010aadcef2386c5245abff6f704465333838f5c"
+    },
+    "tema-originale-allarme-armato-pc": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "723a9388cdad4c0fab541094eb346c0e2129f6e40b16e8bbbbee5c2e32e10ce8"
+    },
+    "tema-originale-allarme-disarmato-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "2c93da62dbf719b8e132fe800faf91946b349fb005e5ec74ad70291fa962f8f3"
+    },
+    "tema-originale-allarme-disarmato-pc": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "4be83ce21a83ae5d2db478bee3202cb6b6bf681d14d89767a8816ce24b62ffdf"
+    },
+    "tema-originale-persona-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "4ecf15008947b83f36c04aeda0e50ed2276de139605f8434e4981f7d8ba99441"
+    },
+    "tema-originale-persona-pc": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "7cf3f89301fcb5fdf5ce3e37675a025ba7c0999cba323e19b6bc4fba3f5cb292"
+    },
+    "tema-originale-stanza-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "f168570a22b07ce3fc8178f2695149a28a227feaffd5d4ac9bc0cf7f964c2c93"
+    },
+    "tema-originale-stanza-pc": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "03d12aedfc59ed2e140fca022b8fef2248c995aa3765d2feb9fe79a522d0e805"
+    },
+    "tema-originale-titolo-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "cef8a34f4624ef15d202f891f264e3721ddf5b25fc4fc311d0c70e710d1f9c7c"
+    },
+    "tema-originale-titolo-pc": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "72bd37bb8183f4a4923858e2dd271e6e162ccf0b9cad5c078329517782293b87"
+    },
+    "tema-originale-welcome-mobile": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "998a5382bdd37a2a200f5492fb4ac1437bcffea593d1b1ba212260a7ee4860f8"
+    },
+    "tema-originale-welcome-pc": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "b83df0d8f1bb6eff6e46cf18c822f87d2e7f78f6d7b5bab195c74e3b5457f415"
+    },
     "title-sezione": {
       "approved": "2026-12-23",
       "fixed_now": "2026-12-23T10:30:00+01:00",

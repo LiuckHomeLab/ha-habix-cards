@@ -312,16 +312,17 @@ CARD_SCENARIOS = [
 ]
 
 
-# ------------------------------------------------------- temi A/B (0.4.17)
+# ------------------------------------------------- temi A/B/Originale
 # Card senza accent_style: lo stile arriva dal tema simulato
 # (--habix-accent-style su :root + hass.themes.theme), come con i temi
-# Habix Neutra/Colorata installati. Titolo: solo nome tema, senza
+# Habix Neutra/Colorata/Originale installati. Titolo: solo nome tema, senza
 # variabile CSS, per coprire anche il fallback. PC = viewport 1100 con
 # larghezza card realistica, mobile = viewport 390.
 def _themed(name, tag, config, states, style, width, card_width=None,
             ws=None, name_only=False):
-    extra = {"theme_name": "Habix Neutra" if style == "neutra"
-             else "Habix Colorata"}
+    extra = {"theme_name": {"neutra": "Habix Neutra",
+                             "colorata": "Habix Colorata",
+                             "originale": "Habix Originale"}[style]}
     if not name_only:
         extra["css_vars"] = {"--habix-accent-style": style}
     if card_width:
@@ -425,7 +426,7 @@ def _title_theme(style, suffix, width, card_width=None):
 
 
 THEME_SCENARIOS = []
-for _style in ("neutra", "colorata"):
+for _style in ("neutra", "colorata", "originale"):
     THEME_SCENARIOS += [
         _welcome_theme(_style, "pc", 1100, card_width=760),
         _welcome_theme(_style, "mobile", 390),

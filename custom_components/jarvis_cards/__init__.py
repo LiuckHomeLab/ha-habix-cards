@@ -135,7 +135,7 @@ async def _async_install_theme(hass: HomeAssistant) -> None:
         _theme_issue(
             hass,
             "theme_install_failed",
-            "frontend.reload_themes non ha caricato Habix Neutra/Colorata",
+            "frontend.reload_themes non ha caricato i temi Habix",
         )
     else:
         _LOGGER.warning(

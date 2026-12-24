@@ -32,7 +32,7 @@ function jgEntitiesSig(hass,ids){
 }
 // Risoluzione stile accenti condivisa (stessa logica in
 // habix-home-cards.js): accent_style esplicito vince
-// ("habix"/"colorata"=B, "neutra"=A, "classic"=classico); assente o
+// ("habix"/"colorata"=B, "neutra"=A, "originale"/"classic"=originale);
 // "auto" legge --habix-accent-style del tema sull'host (vale anche il
 // tema solo-vista), fallback nome tema hass.themes.theme; senza tema
 // Habix resta il classico invariato.
@@ -40,6 +40,7 @@ function jgAccentStyle(host,config,hass){
  const explicit=String(config?.accent_style??"").trim().toLowerCase();
  if(explicit==="habix"||explicit==="colorata")return"colorata";
  if(explicit==="neutra")return"neutra";
+ if(explicit==="originale"||explicit==="original")return"originale";
  if(explicit==="classic")return"classic";
  if(explicit&&explicit!=="auto")return"classic";
  try{
@@ -49,12 +50,14 @@ function jgAccentStyle(host,config,hass){
     .trim().toLowerCase().replace(/^["']|["']$/g,"");
    if(fromTheme==="neutra")return"neutra";
    if(fromTheme==="colorata"||fromTheme==="habix")return"colorata";
+   if(fromTheme==="originale"||fromTheme==="original"||fromTheme==="classic")return"originale";
   }
  }catch(e){/* host non connesso: fallback nome tema */}
  const themeName=String(hass?.themes?.theme||"").trim().toLowerCase()
   .replace(/[_-]+/g," ").replace(/\s+/g," ");
  if(themeName==="habix neutra")return"neutra";
  if(themeName==="habix colorata")return"colorata";
+ if(themeName==="habix originale"||themeName==="habix original")return"originale";
  return"classic";
 }
 function jgStubEntity(hass,domains,fallback){
@@ -1505,7 +1508,7 @@ class HabixAlarmCard extends HTMLElement{
    .confirm:disabled{opacity:.45}
    .msg{min-height:18px;font-size:12px;color:#fbbf24;margin-top:10px;text-align:center}
   </style>
-  <ha-card id="alarmCard" class="${accentStyle==="colorata"?"habix-accent":accentStyle==="neutra"?"habix-neutra":""}">
+  <ha-card id="alarmCard" class="${accentStyle==="colorata"?"habix-accent":accentStyle==="neutra"?"habix-neutra":accentStyle==="originale"?"habix-originale":""}">
    <div class="alarmRow">
    <div class="shield${s?.state==='triggered'?" triggered":""}"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
    <div class="info"><div class="name">${jgEsc(name)}</div>

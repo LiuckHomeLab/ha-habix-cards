@@ -150,6 +150,9 @@ test("risoluzione stile: esplicito vince, poi variabile CSS, poi nome tema", () 
     [{ accent_style: "colorata" }, "neutra", "Habix Neutra", "colorata"],
     [{ accent_style: "neutra" }, "colorata", "Habix Colorata", "neutra"],
     [{ accent_style: "classic" }, "neutra", "Habix Neutra", "classic"],
+    [{ accent_style: "originale" }, "colorata", "Habix Colorata", "originale"],
+    [{ accent_style: "auto" }, "originale", "Habix Colorata", "originale"],
+    [{}, "", "Habix Originale", "originale"],
     [{ accent_style: "auto" }, "neutra", "Habix Colorata", "neutra"],
     [{ accent_style: "auto" }, "colorata", "Habix Neutra", "colorata"],
     [{}, "neutra", "default", "neutra"],
@@ -266,6 +269,12 @@ test("Welcome auto: tema Colorata = B, nessun tema = classico", () => {
   const classic = welcomeHtml({}, "default");
   assert.doesNotMatch(classic, /class="wrap habix-(accent|neutra)"/);
   assert.doesNotMatch(classic, /class="dot"/);
+  globalThis.__habixCssVar = "originale";
+  const originale = welcomeHtml({}, "Habix Originale");
+  assert.match(originale, /class="wrap habix-originale"/);
+  assert.doesNotMatch(originale, /class="dot"/);
+  assert.match(originale, /--rgb:76,175,80;--fg:#66bb6a/);
+  globalThis.__habixCssVar = "";
 });
 
 function personHtml(config = {}, state = "home") {

@@ -64,11 +64,12 @@ class CardsStaticTest(unittest.TestCase):
         # > classico, identica in home e generic (allarme).
         for text in ["jcAccentStyle", "jgAccentStyle",
                      "--habix-accent-style", "habix neutra",
-                     "habix colorata", 'explicit === "habix"',
+                     "habix colorata", "habix originale", 'explicit === "habix"',
                      'explicit==="habix"', "hass?.themes?.theme"]:
             self.assertIn(text, joined)
         self.assertIn("JC_HABIX_COLORS", joined)
-        for label in ["Automatico (tema)", "Neutra", "Colorata", "Classico"]:
+        for label in ["Automatico (tema)", "Neutra", "Colorata",
+                      "Originale", "Classico"]:
             self.assertIn(label, files["habix-editors.js"])
         self.assertEqual(files["habix-editors.js"].count("jeAccentField(),"), 5)
         self.assertIn("overflow-wrap:normal;word-break:normal;hyphens:none", joined)
@@ -148,9 +149,11 @@ class CardsStaticTest(unittest.TestCase):
                          files["habix-editors.js"])
     def test_habix_themes_file_and_readme(self):
         themes = (_ROOT / "themes" / "habix.yaml").read_text()
-        for text in ["Habix Neutra:", "Habix Colorata:", "modes:",
+        for text in ["Habix Neutra:", "Habix Colorata:",
+                     "Habix Originale:", "modes:",
                      'habix-accent-style: "neutra"',
                      'habix-accent-style: "colorata"',
+                     'habix-accent-style: "originale"',
                      'primary-background-color: "#101112"',
                      'card-background-color: "#1B1C1E"',
                      'secondary-background-color: "#232527"',
@@ -161,11 +164,13 @@ class CardsStaticTest(unittest.TestCase):
                      "state-icon-color:", "habix-tile-background:",
                      "habix-scene-panel-background:"]:
             self.assertIn(text, themes)
-        # Ogni tema ha dark e light, ognuno con il proprio accent-style.
-        self.assertEqual(themes.count("    dark:"), 2)
-        self.assertEqual(themes.count("    light:"), 2)
-        self.assertEqual(themes.count('habix-accent-style: "neutra"'), 2)
-        self.assertEqual(themes.count('habix-accent-style: "colorata"'), 2)
+        # Ogni tema ha dark/light e accent-style anche fuori da modes:
+        # la variabile resta leggibile se una vista non applica il mode.
+        self.assertEqual(themes.count("    dark:"), 3)
+        self.assertEqual(themes.count("    light:"), 3)
+        self.assertEqual(themes.count('habix-accent-style: "neutra"'), 3)
+        self.assertEqual(themes.count('habix-accent-style: "colorata"'), 3)
+        self.assertEqual(themes.count('habix-accent-style: "originale"'), 3)
         readme = (_ROOT / "README.md").read_text()
         for text in ["themes/habix.yaml", "/config/themes/habix.yaml",
                      "include_dir_merge_named themes",

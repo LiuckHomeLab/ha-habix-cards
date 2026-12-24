@@ -75,20 +75,20 @@ test("incolla alias legacy jarvis normalizzato a habix", () => {
   assert.equal(ok.config.type, "custom:habix-tabs-card");
 });
 
-test("accent_style editor: Automatico/Neutra/Colorata/Classico", () => {
+test("accent_style editor: Automatico/Neutra/Colorata/Originale/Classico", () => {
   for (const key of ["alarm", "welcome", "room", "person", "title"]) {
     const field = E.schemas[key].fields.find(f => f.name === "accent_style");
     assert.ok(field, key);
     assert.equal(field.default, "auto", key);
     assert.deepEqual(field.selector.select.options.map(o => o.value),
-      ["auto", "neutra", "colorata", "classic"], key);
+      ["auto", "neutra", "colorata", "originale", "classic"], key);
     assert.deepEqual(field.selector.select.options.map(o => o.label),
-      ["Automatico (tema)", "Neutra", "Colorata", "Classico"], key);
+      ["Automatico (tema)", "Neutra", "Colorata", "Originale", "Classico"], key);
   }
   // Automatico = assente in configurazione; gli override restano.
   assert.equal("accent_style" in E.cleanConfig("room",
     { name: "Cucina", accent_style: "auto" }), false);
-  for (const value of ["neutra", "colorata", "classic"])
+  for (const value of ["neutra", "colorata", "originale", "classic"])
     assert.equal(E.cleanConfig("room",
       { name: "Cucina", accent_style: value }).accent_style, value);
   // Retrocompatibilità: vecchio "habix" mostrato/salvato come colorata.
