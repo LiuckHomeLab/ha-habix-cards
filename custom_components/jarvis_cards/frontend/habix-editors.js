@@ -27,7 +27,7 @@ const JE_SCHEMAS = {
       { name: "accent_style", label: "Stile accenti", default: "classic",
         selector: { select: { mode: "dropdown", options: [
           { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
+          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
       { name: "show_detail", label: "Dettaglio con pressione lunga (partizioni, linee, guasti, eventi)",
         default: true, selector: { boolean: {} } },
       { name: "events_entity", label: "Sensore eventi recenti (vuoto = automatico)",
@@ -170,7 +170,7 @@ const JE_SCHEMAS = {
       { name: "accent_style", label: "Stile accenti", default: "classic",
         selector: { select: { mode: "dropdown", options: [
           { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
+          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
       { name: "collapse_entity",
         label: "Interruttore che nasconde i pulsanti (opzionale)",
         selector: { entity: { domain: ["input_boolean", "switch", "binary_sensor"] } } },
@@ -191,6 +191,10 @@ const JE_SCHEMAS = {
         selector: { entity: {} } },
       { name: "navigation_path", label: "Percorso al tocco (es. /stanze-cucina/0)",
         selector: { text: {} } },
+      { name: "accent_style", label: "Stile accenti", default: "classic",
+        selector: { select: { mode: "dropdown", options: [
+          { value: "classic", label: "Classico" },
+          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
     ],
   },
   person: {
@@ -205,7 +209,7 @@ const JE_SCHEMAS = {
       { name: "accent_style", label: "Stile accenti", default: "classic",
         selector: { select: { mode: "dropdown", options: [
           { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
+          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
     ],
   },
   title: {
@@ -217,7 +221,7 @@ const JE_SCHEMAS = {
       { name: "accent_style", label: "Stile accenti", default: "classic",
         selector: { select: { mode: "dropdown", options: [
           { value: "classic", label: "Classico" },
-          { value: "habix", label: "Habix B (anelli e velature)" } ] } } },
+          { value: "habix", label: "Habix B (cerchi pieni sobri)" } ] } } },
     ],
   },
   camera: {

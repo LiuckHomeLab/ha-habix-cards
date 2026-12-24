@@ -16,7 +16,7 @@
       "approved": "2026-12-24",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
-      "sha256": "e3dc8d374a42a606a3bdee6bfca53fb15ce3701d34edadfe9df0e9aa1c4901e9"
+      "sha256": "1c35bdc6d1ab01b84a1c68599f5330a01c44b75691d52fc18016ea8bf212774b"
     },
     "chips": {
       "approved": "2026-12-23",
@@ -124,13 +124,19 @@
       "approved": "2026-12-24",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
-      "sha256": "8cf891160fcfe9f704089daf1d6970d6f6397897d247ab8561875eeda78a2213"
+      "sha256": "a142e6758026b4953ad30245c7b4fcadb75d054e8a3aad12dba70f83807d5ff3"
     },
     "preset-chips": {
       "approved": "2026-12-23",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
       "sha256": "a89c4926c363b2997de78ea8800c319a4393d7a43095ed2693d3bc70dffd8fff"
+    },
+    "room-habix-b": {
+      "approved": "2026-12-24",
+      "fixed_now": "2026-12-23T10:30:00+01:00",
+      "group": "cards",
+      "sha256": "60e1171ec46b641737812f8cc27b9bdcc381713264cc9a711fdf1b260ac0c00b"
     },
     "room-soggiorno": {
       "approved": "2026-12-23",
@@ -166,7 +172,7 @@
       "approved": "2026-12-24",
       "fixed_now": "2026-12-23T10:30:00+01:00",
       "group": "cards",
-      "sha256": "102d7e423750b67e9837b1b7511dc8891d372cb06018fb8f25b3fba38d59d40f"
+      "sha256": "7dfc6a997666910939452c12c8abd68faecfe35785252069cccedbb57345ce90"
     },
     "widget-casa-4x2": {
       "approved": "2026-12-23",

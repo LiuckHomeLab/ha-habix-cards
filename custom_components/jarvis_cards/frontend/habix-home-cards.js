@@ -13,20 +13,36 @@ const JC_COLORS = {
   orange: ["255,152,0",   "#ffa726"],
 };
 const jcColor = (name) => JC_COLORS[name] || JC_COLORS.grey;
-// Variante B approvata: stessi colori semantici, ma palette Habix sobria
-// (petrolio/blu/viola/ambra) usata come velatura e anello, non cerchio pieno.
+// Variante B approvata (render Luca): cerchi pieni con colori sobri
+// distinti e icone bianche. I nomi colore restano quelli classici:
+// green=verde petrolio, yellow=blu, purple=viola, orange=ambra/marrone.
 const JC_HABIX_COLORS = {
-  red:    ["248,113,113", "#f87171"],
-  yellow: ["245,179,1",   "#f5b301"],
-  amber:  ["245,179,1",   "#f5b301"],
-  blue:   ["91,141,184",  "#7fb0d8"],
-  purple: ["139,124,196", "#a99ad6"],
-  green:  ["63,167,150",  "#5fc4b1"],
-  pink:   ["167,124,196", "#c0a3d8"],
-  grey:   ["111,168,187", "#8fb8c7"],
-  gray:   ["111,168,187", "#8fb8c7"],
-  orange: ["245,179,1",   "#f5b301"],
+  red:    ["143,61,70",   "#8f3d46"],
+  yellow: ["47,95,127",   "#2f5f7f"],
+  amber:  ["168,106,8",   "#a86a08"],
+  blue:   ["47,95,127",   "#2f5f7f"],
+  purple: ["91,74,138",   "#5b4a8a"],
+  green:  ["31,111,99",   "#1f6f63"],
+  pink:   ["122,74,114",  "#7a4a72"],
+  grey:   ["70,84,94",    "#46545e"],
+  gray:   ["70,84,94",    "#46545e"],
+  orange: ["168,106,8",   "#a86a08"],
 };
+const JC_HABIX_DOTS = {green:"#34d399", blue:"#7fb0d8", amber:"#f5b301",
+  yellow:"#f5b301", red:"#f87171", purple:"#a99ad6", grey:"#a8adb3"};
+function jcHabixDot(button, state){
+  if(button.status_dot === false || button.status_dot === "none") return null;
+  if(button.status_dot) return JC_HABIX_DOTS[button.status_dot] || button.status_dot;
+  if(button.badge_entity) return null; // il badge giallo è già l'indicatore
+  if(button.badge_ws) return JC_HABIX_DOTS.blue;
+  if(!button.state_entity || !state) return null;
+  if(["closed","disarmed","home","on","locked"].includes(state))
+    return state === "locked" ? JC_HABIX_DOTS.blue : JC_HABIX_DOTS.green;
+  if(state.startsWith("armed") || ["open","opening","closing","unlocking"].includes(state))
+    return JC_HABIX_DOTS.amber;
+  if(["triggered","unavailable","unknown"].includes(state)) return JC_HABIX_DOTS.red;
+  return JC_HABIX_DOTS.grey;
+}
 const jcHabixColor = (name) => JC_HABIX_COLORS[name] || JC_HABIX_COLORS.grey;
 const jcEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const jcNum = (v) => typeof v === "number" ? v.toLocaleString("it-IT",{maximumFractionDigits:1}) : v;
@@ -302,8 +318,9 @@ class HabixWelcomeCard extends HTMLElement {
     const badgeVal = b.badge_ws ? this._badgeWs?.[b.badge_ws] : (b.badge_entity ? this._hass?.states[b.badge_entity]?.state : null);
     const badge = badgeVal != null && !["unknown","unavailable",""].includes(String(badgeVal)) && !(b.badge_ws && String(badgeVal)==="0")
       ? `<span class="bdg">${jcEsc(badgeVal)}</span>` : "";
+    const dot = this._config.accent_style === "habix" ? jcHabixDot(b, st) : null;
     return `<button class="scene${fb?.phase === "pending" ? " pending" : ""}" data-entity="${jcEsc(b.entity_id || "")}" aria-live="polite" style="--rgb:${rgb};--fg:${fg}">
-      <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon>${badge}</span>
+      <span class="ic"><ha-icon icon="${jcEsc(icon)}"></ha-icon>${badge}${dot ? `<span class="dot" style="background:${jcEsc(dot)}"></span>` : ""}</span>
       <span class="nm">${jcEsc(name).replace(/\\n/g,"<br>")}</span></button>`;
   }
   _render(){
@@ -356,15 +373,21 @@ class HabixWelcomeCard extends HTMLElement {
       .scene .bdg{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#fbbf24;color:#111;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
       .scene .nm{display:block;width:100%;min-height:2.5em;line-height:1.25;white-space:normal;
         overflow-wrap:normal;word-break:normal;hyphens:none;font-size:clamp(10.5px,3cqw,12px);letter-spacing:-.01em}
-      .habix-accent .date{border:1px solid transparent;
-        background:linear-gradient(#232527,#232527) padding-box,
-          linear-gradient(120deg,#1f6f7a,#2f4f74 55%,#6b4f9e) border-box}
-      .habix-accent .scene .ic{border:2px solid transparent;color:var(--fg);
-        background:radial-gradient(circle at 30% 24%,rgba(var(--rgb),.34),rgba(var(--rgb),.13) 58%,#232527 78%) padding-box,
-          linear-gradient(135deg,#1f6f7a,#2f4f74 55%,#6b4f9e) border-box;
-        box-shadow:0 6px 16px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.08)}
+      .habix-accent .top{grid-template-columns:40px 1fr}
+      .habix-accent .top>span:last-child{display:none}
+      .habix-accent .date{justify-self:end;background:#232527;color:#d7dade}
+      .habix-accent .date ha-icon{color:#a8adb3}
+      .habix-accent .scene-label{background:#202124;border-radius:18px 18px 0 0;
+        margin:0;padding:14px 16px 10px;font-size:13px;letter-spacing:.08em;
+        text-transform:uppercase;color:#d7dade}
+      .habix-accent .scenes{background:#202124;border-radius:0 0 18px 18px;
+        padding:2px 12px 14px}
+      .habix-accent .scene .ic{border:0;color:#fff;background:var(--fg);
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+      .habix-accent .scene .dot{position:absolute;right:0;bottom:0;width:11px;height:11px;
+        border-radius:50%;border:2px solid #202124;box-sizing:border-box}
       .habix-accent .scene .bdg{background:#f5b301;color:#17130a;
-        box-shadow:0 0 0 2px #1b1c1e}
+        border:2px solid #fff;box-shadow:none}
       .scene.pending .ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;
         border:3px solid rgba(255,255,255,.18);border-top-color:#fff;animation:jc-spin .8s linear infinite}
       @keyframes jc-spin{to{transform:rotate(360deg)}}
@@ -503,7 +526,7 @@ class HabixRoomCard extends HTMLElement {
   _sub(sub){
     const s = this._hass?.states[sub.entity_id];
     const on = s && ["on","open","playing"].includes(s.state);
-    const [rgb, fg] = jcColor(sub.color || "yellow");
+    const [rgb, fg] = this._config.accent_style === "habix" ? jcHabixColor(sub.color || "yellow") : jcColor(sub.color || "yellow");
     const icon = sub.icon || s?.attributes.icon || "mdi:lightbulb";
     return `<button class="sub ${on ? "on" : ""}" data-entity="${jcEsc(sub.entity_id)}"
       style="--rgb:${rgb};--fg:${fg}" title="${jcEsc(s?.attributes.friendly_name || sub.entity_id)}">
@@ -531,7 +554,8 @@ class HabixRoomCard extends HTMLElement {
       (c.sub_entities || []).map((sub) => jcEntitySig(this._hass, sub.entity_id))]);
     if(sig === this._sig) return;
     this._sig = sig;
-    const [rgb, fg] = jcColor(c.color);
+    const habix = c.accent_style === "habix";
+    const [rgb, fg] = habix ? jcHabixColor(c.color) : jcColor(c.color);
     this.shadowRoot.innerHTML = `<style>${JC_BASE}
       ha-card{margin:5px;width:calc(100% - 10px);height:auto;cursor:pointer;position:relative;aspect-ratio:1/1;min-height:132px;overflow:hidden;container-type:inline-size}
       .room{padding:16px 52px 16px 16px;height:100%;box-sizing:border-box;position:relative}
@@ -545,9 +569,13 @@ class HabixRoomCard extends HTMLElement {
       .sub ha-icon{--mdc-icon-size:17px}
       .sub.on{background:rgba(var(--rgb),.22);color:var(--fg)}
       .sub.pressing{outline:3px solid #fbbf24;outline-offset:2px;transform:scale(.94)}
+      .habix-accent b{color:#f5f5f5}
+      .habix-accent .temp{color:#a8adb3;opacity:1}
+      .habix-accent .big{background:rgba(${rgb},.55);color:#fff}
+      .habix-accent .sub.on{background:var(--fg);color:#fff}
       .sub{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
     </style>
-    <ha-card><div class="room">
+    <ha-card><div class="room${habix ? " habix-accent" : ""}">
       <b>${jcEsc(c.name)}</b>
       <div class="temp">${jcEsc(this._label())}</div>
       <div class="subs">${(c.sub_entities || []).map((s) => this._sub(s)).join("")}</div>
@@ -621,10 +649,11 @@ class HabixPersonCard extends HTMLElement {
       .person{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;position:relative}
       .avatar{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
         background:var(--secondary-background-color,#232527);font-weight:700;overflow:hidden;box-sizing:border-box}
-      .habix-accent .avatar{border:2px solid transparent;padding:2px;
-        background:linear-gradient(#232527,#232527) padding-box,
-          linear-gradient(135deg,#1f6f7a,#2f4f74 55%,#6b4f9e) border-box}
+      .habix-accent .avatar{border:2px solid #5b4a8a;padding:2px;
+        background:#5b4a8a;color:#fff}
       .habix-accent .avatar img{border-radius:50%}
+      .habix-accent .badge{background:#7fb0d8;color:#101112}
+      .habix-accent.away .badge{background:#5fc4b1}
       .avatar img{width:100%;height:100%;object-fit:cover}
       .badge{position:absolute;left:44px;top:8px;width:20px;height:20px;border-radius:50%;
         border:2px solid var(--card-background-color,#1b1c1e);box-sizing:border-box;
@@ -635,7 +664,7 @@ class HabixPersonCard extends HTMLElement {
       b{display:block;font-size:16px}
       small{color:var(--secondary-text-color,#a8adb3);display:block;font-size:13px}
     </style>
-    <ha-card><div class="person${c.accent_style === "habix" ? " habix-accent" : ""}">
+    <ha-card><div class="person${c.accent_style === "habix" ? " habix-accent" : ""}${home ? "" : " away"}">
       <div class="avatar">${pic ? `<img src="${jcEsc(pic)}" alt="">` : jcEsc(initials)}</div>
       <span class="badge"><ha-icon icon="${home ? "mdi:home-variant" : "mdi:home-minus"}"></ha-icon></span>
       <div><b>${nameHtml}</b><small>${jcEsc(label)}</small></div>

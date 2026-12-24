@@ -169,6 +169,21 @@ CARD_SCENARIOS = [
            "media_player.tv": {"state": "off", "attributes": {
                "friendly_name": "TV"}}},
           width=240),
+    _card("room-habix-b", "habix-room-card",
+          {"name": "Soggiorno", "icon": "mdi:sofa", "color": "yellow",
+           "accent_style": "habix",
+           "entity": "climate.soggiorno",
+           "sub_entities": [
+               {"entity_id": "light.piantana", "color": "yellow"},
+               {"entity_id": "media_player.tv", "color": "blue"}]},
+          {"climate.soggiorno": {"state": "heat", "attributes": {
+               "friendly_name": "Soggiorno", "current_temperature": 20.5,
+               "temperature": 21}},
+           "light.piantana": {"state": "on", "attributes": {
+               "friendly_name": "Piantana", "brightness": 180}},
+           "media_player.tv": {"state": "off", "attributes": {
+               "friendly_name": "TV"}}},
+          width=240),
     _card("person-casa", "habix-person-card",
           {"entity": "person.mario"},
           {"person.mario": {"state": "home", "attributes": {

@@ -1431,12 +1431,11 @@ class HabixAlarmCard extends HTMLElement{
     padding-top:10px;border-top:1px solid var(--divider-color,rgba(255,255,255,.09));text-align:center}
    .hint b{color:var(--primary-text-color,#f5f5f5)}
    .shield{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:${color};${s?.state==="triggered"?"width:48px;height:48px;background:#ef5350;color:#fff;border-radius:50%":""}}
-   .habix-accent .shield{width:48px;height:48px;border-radius:50%;box-sizing:border-box;
-    border:2px solid transparent;
-    background:radial-gradient(circle at 30% 24%,${color}55,${color}22 58%,#232527 78%) padding-box,
-      linear-gradient(135deg,#1f6f7a,#2f4f74 55%,#6b4f9e) border-box}
-   .habix-accent .toggle.arm{background:rgba(248,113,113,.12)}
-   .habix-accent .toggle.disarm{background:rgba(63,167,150,.12)}
+   .habix-accent .shield{width:56px;height:56px;border-radius:14px;box-sizing:border-box;
+    border:0;color:#fff;background:${s?.state==="triggered"?"#c62828":armed?"#8f3d46":"#1f6f63"}}
+   .habix-accent .shield ha-icon{--mdc-icon-size:30px}
+   .habix-accent .toggle.arm{background:rgba(143,61,70,.28)}
+   .habix-accent .toggle.disarm{background:rgba(31,111,99,.28)}
    .shield ha-icon{--mdc-icon-size:${s?.state==="triggered"?"30px":"40px"}}
    .info{flex:1;min-width:0}.name{font-weight:700;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    .st{font-weight:700;color:${color}}
@@ -1474,7 +1473,7 @@ class HabixAlarmCard extends HTMLElement{
   </style>
   <ha-card id="alarmCard" class="${this._config.accent_style==="habix"?"habix-accent":""}">
    <div class="alarmRow">
-   <div class="shield"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
+   <div class="shield${s?.state==='triggered'?" triggered":""}"><ha-icon icon="${s?.state==='triggered'?"mdi:shield-alert":armed?"mdi:shield-lock":"mdi:shield-off-outline"}"></ha-icon></div>
    <div class="info"><div class="name">${jgEsc(name)}</div>
     <div class="detail"><span class="st">${jgEsc(this._label())}</span>${this._detail()?` · ${jgEsc(this._detail())}`:""}</div></div>
    ${btn}

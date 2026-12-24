@@ -63,9 +63,30 @@ class CardsStaticTest(unittest.TestCase):
         self.assertIn('accent_style === "habix"', joined)
         self.assertIn('accent_style==="habix"', joined)
         self.assertIn("JC_HABIX_COLORS", joined)
-        self.assertIn("Habix B (anelli e velature)", files["habix-editors.js"])
+        self.assertIn("Habix B (cerchi pieni sobri)", files["habix-editors.js"])
         self.assertIn("overflow-wrap:normal;word-break:normal;hyphens:none", joined)
-
+        # Parità render B esatto: cerchi pieni distinti, icone bianche,
+        # punto stato, tile Allarme quadrata piena. Niente gradiente
+        # uniforme/icone colorate della 0.4.14.
+        home = files["habix-home-cards.js"]
+        generic = files["habix-generic-cards.js"]
+        for text in ['green:  ["31,111,99",   "#1f6f63"]',
+                     'yellow: ["47,95,127",   "#2f5f7f"]',
+                     'purple: ["91,74,138",   "#5b4a8a"]',
+                     'orange: ["168,106,8",   "#a86a08"]',
+                     "jcHabixDot", 'class="dot"',
+                     ".habix-accent .scene .ic{border:0;color:#fff;"
+                     "background:var(--fg);",
+                     ".habix-accent .scenes{background:#202124;",
+                     ".habix-accent .big{background:rgba(${rgb},.55);color:#fff}"]:
+            self.assertIn(text, home)
+        self.assertNotIn("linear-gradient(135deg,#1f6f7a", home)
+        self.assertIn(".habix-accent .shield{width:56px;height:56px;"
+                      "border-radius:14px;", generic)
+        self.assertIn('armed?"#8f3d46":"#1f6f63"', generic)
+        self.assertNotIn("linear-gradient(135deg,#1f6f7a", generic)
+        self.assertIn("Habix B (cerchi pieni sobri)",
+                      files["habix-editors.js"])
     def test_grid_container_breakpoints(self):
         files = _all_js()
         generic = files["habix-generic-cards.js"]
