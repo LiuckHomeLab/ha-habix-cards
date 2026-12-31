@@ -1,0 +1,261 @@
+{
+  "command": "check",
+  "fixed_now": "2026-12-23T10:30:00+01:00",
+  "total": 12,
+  "ok": 12,
+  "failed": 0,
+  "results": [
+    {
+      "name": "tema-originale-welcome-pc",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        2200,
+        620
+      ],
+      "actual_size": [
+        2200,
+        620
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 1364000,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-welcome-pc.png",
+      "actual_rel": "actual/tema-originale-welcome-pc.png",
+      "diff_rel": "diff/tema-originale-welcome-pc.png"
+    },
+    {
+      "name": "tema-originale-welcome-mobile",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        780,
+        590
+      ],
+      "actual_size": [
+        780,
+        590
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 460200,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-welcome-mobile.png",
+      "actual_rel": "actual/tema-originale-welcome-mobile.png",
+      "diff_rel": "diff/tema-originale-welcome-mobile.png"
+    },
+    {
+      "name": "tema-originale-stanza-pc",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        2200,
+        278
+      ],
+      "actual_size": [
+        2200,
+        278
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 611600,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-stanza-pc.png",
+      "actual_rel": "actual/tema-originale-stanza-pc.png",
+      "diff_rel": "diff/tema-originale-stanza-pc.png"
+    },
+    {
+      "name": "tema-originale-stanza-mobile",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        780,
+        278
+      ],
+      "actual_size": [
+        780,
+        278
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 216840,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-stanza-mobile.png",
+      "actual_rel": "actual/tema-originale-stanza-mobile.png",
+      "diff_rel": "diff/tema-originale-stanza-mobile.png"
+    },
+    {
+      "name": "tema-originale-allarme-disarmato-pc",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        2200,
+        288
+      ],
+      "actual_size": [
+        2200,
+        288
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 633600,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-allarme-disarmato-pc.png",
+      "actual_rel": "actual/tema-originale-allarme-disarmato-pc.png",
+      "diff_rel": "diff/tema-originale-allarme-disarmato-pc.png"
+    },
+    {
+      "name": "tema-originale-allarme-armato-pc",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        2200,
+        288
+      ],
+      "actual_size": [
+        2200,
+        288
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 633600,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-allarme-armato-pc.png",
+      "actual_rel": "actual/tema-originale-allarme-armato-pc.png",
+      "diff_rel": "diff/tema-originale-allarme-armato-pc.png"
+    },
+    {
+      "name": "tema-originale-allarme-disarmato-mobile",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        780,
+        288
+      ],
+      "actual_size": [
+        780,
+        288
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 224640,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-allarme-disarmato-mobile.png",
+      "actual_rel": "actual/tema-originale-allarme-disarmato-mobile.png",
+      "diff_rel": "diff/tema-originale-allarme-disarmato-mobile.png"
+    },
+    {
+      "name": "tema-originale-allarme-armato-mobile",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        780,
+        288
+      ],
+      "actual_size": [
+        780,
+        288
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 224640,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-allarme-armato-mobile.png",
+      "actual_rel": "actual/tema-originale-allarme-armato-mobile.png",
+      "diff_rel": "diff/tema-originale-allarme-armato-mobile.png"
+    },
+    {
+      "name": "tema-originale-persona-pc",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        2200,
+        200
+      ],
+      "actual_size": [
+        2200,
+        200
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 440000,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-persona-pc.png",
+      "actual_rel": "actual/tema-originale-persona-pc.png",
+      "diff_rel": "diff/tema-originale-persona-pc.png"
+    },
+    {
+      "name": "tema-originale-persona-mobile",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        780,
+        200
+      ],
+      "actual_size": [
+        780,
+        200
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 156000,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-persona-mobile.png",
+      "actual_rel": "actual/tema-originale-persona-mobile.png",
+      "diff_rel": "diff/tema-originale-persona-mobile.png"
+    },
+    {
+      "name": "tema-originale-titolo-pc",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        2200,
+        208
+      ],
+      "actual_size": [
+        2200,
+        208
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 457600,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-titolo-pc.png",
+      "actual_rel": "actual/tema-originale-titolo-pc.png",
+      "diff_rel": "diff/tema-originale-titolo-pc.png"
+    },
+    {
+      "name": "tema-originale-titolo-mobile",
+      "group": "cards",
+      "status": "ok",
+      "baseline_size": [
+        780,
+        208
+      ],
+      "actual_size": [
+        780,
+        208
+      ],
+      "diff_pixels": 0,
+      "total_pixels": 162240,
+      "ratio": 0.0,
+      "max_delta": 0,
+      "js_errors": [],
+      "baseline_rel": "../../baselines/tema-originale-titolo-mobile.png",
+      "actual_rel": "actual/tema-originale-titolo-mobile.png",
+      "diff_rel": "diff/tema-originale-titolo-mobile.png"
+    }
+  ]
+}
